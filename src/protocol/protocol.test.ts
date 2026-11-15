@@ -17,6 +17,7 @@ import {
   parseRealtime,
   realtimeStart,
   realtimeStop,
+  setTimeRequest,
   toBase64,
   toHex,
 } from './index';
@@ -53,6 +54,19 @@ describe('paket perintah', () => {
     expect(failed.cmd).toBe(Cmd.Battery);
     expect(failed.failed).toBe(true);
     expect(parseBattery(failed)).toBeNull();
+  });
+});
+
+describe('setel jam', () => {
+  // Format dari referensi OpenH59; belum ada rekaman paket ini dari perangkat sendiri.
+  it('mengirim waktu lokal dalam BCD', () => {
+    const frame = setTimeRequest(new Date(2026, 10, 15, 9, 5, 37));
+    expect(toHex(frame)).toBe('01 26 11 15 09 05 37 01 00 00 00 00 00 00 00 93');
+  });
+
+  it('akhir tahun dan tengah malam', () => {
+    expect(toHex(setTimeRequest(new Date(2027, 11, 31, 23, 59, 59))).slice(0, 23)).toBe('01 27 12 31 23 59 59 01');
+    expect(toHex(setTimeRequest(new Date(2030, 0, 1, 0, 0, 0))).slice(0, 23)).toBe('01 30 01 01 00 00 00 01');
   });
 });
 

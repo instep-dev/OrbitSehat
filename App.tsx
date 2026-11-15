@@ -30,6 +30,7 @@ import {
   parseRealtime,
   realtimeStart,
   realtimeStop,
+  setTimeRequest,
   toHex,
   type Battery,
 } from './src/protocol';
@@ -290,6 +291,14 @@ export default function App() {
       });
       setDeviceName(found.name);
       setPhase('connected');
+      // Setel jam perangkat lebih dulu dan tunggu balasannya, supaya data yang
+      // direkam setelah ini jatuh di tanggal dan jam yang benar.
+      const timeRequest = setTimeRequest(new Date());
+      addLog(`-> ${toHex(timeRequest)}  setel jam`);
+      const timeReply = await connected.collect(timeRequest, Cmd.SetTime, 500, 3000);
+      if (timeReply.length === 0 || timeReply.some((frame) => frame.failed)) {
+        setMessage('Jam perangkat tidak berhasil disetel. Data baru mungkin tercatat pada waktu yang keliru.');
+      }
       await send('baterai', batteryRequest());
       await loadDays([0], true, false);
     } catch (error) {

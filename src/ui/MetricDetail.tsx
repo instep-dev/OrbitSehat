@@ -116,11 +116,11 @@ export function MetricDetail(props: MetricDetailProps) {
       {hasHistory && comparing ? <Comparison {...props} /> : null}
 
       {props.metric === 'stress' ? (
-        <Note>Skor stres adalah perkiraan perangkat dari pola detak jantung. Gunakan sebagai referensi gaya hidup, bukan penilaian klinis.</Note>
+        <Note>Skor stres adalah perkiraan perangkat dari pola detak jantung. Gunakan sebagai referensi non-klinis, bukan penilaian klinis.</Note>
       ) : null}
       {props.metric === 'pressure' ? (
         <Note>
-          Angka ini perkiraan sensor optik tanpa manset. Gunakan hanya sebagai gambaran gaya hidup, bukan untuk diagnosis
+          Angka ini perkiraan sensor optik tanpa manset. Gunakan hanya sebagai referensi non-diagnosis, bukan untuk diagnosis
           atau keputusan pengobatan. Untuk pemantauan tekanan darah, pakai tensimeter manset. Perangkat tidak menyimpan
           riwayat tekanan darah, jadi daftar di atas hanya berisi pengukuran selama aplikasi tersambung.
         </Note>

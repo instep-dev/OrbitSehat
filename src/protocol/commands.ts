@@ -4,6 +4,7 @@ import { buildFrame, type Frame } from './frame';
 // Perintah riwayat (langkah, detak jantung, stres, HRV, tidur, SpO2) menyusul
 // setelah parser-nya dicocokkan dengan data nyata.
 export const Cmd = {
+  SetTime: 1,
   Battery: 3,
   RealtimeStart: 105,
   RealtimeStop: 106,
@@ -13,6 +14,27 @@ export const RealtimeType = {
   HeartRate: 1,
   BloodPressure: 2,
 } as const;
+
+const toBcd = (value: number) => (Math.floor(value / 10) << 4) | (value % 10);
+
+/**
+ * Setel jam perangkat ke waktu LOKAL ponsel: yy MM dd HH mm ss dalam BCD, lalu
+ * byte bahasa (1 = Inggris). Perangkat memakai jam lokal tanpa zona waktu, dan
+ * riwayatnya diindeks per hari lokal, jadi yang dikirim memang waktu lokal.
+ * Format diambil dari referensi OpenH59; inilah yang dikirim aplikasi resmi
+ * setiap kali tersambung.
+ */
+export function setTimeRequest(now: Date): Uint8Array {
+  return buildFrame(Cmd.SetTime, [
+    toBcd(now.getFullYear() % 100),
+    toBcd(now.getMonth() + 1),
+    toBcd(now.getDate()),
+    toBcd(now.getHours()),
+    toBcd(now.getMinutes()),
+    toBcd(now.getSeconds()),
+    1,
+  ]);
+}
 
 export function batteryRequest(): Uint8Array {
   return buildFrame(Cmd.Battery);
@@ -62,7 +84,7 @@ export type BloodPressureReading =
 /**
  * Perkiraan tekanan darah (sensor optik, tanpa manset): [4] sistolik, [5] diastolik.
  * Offset ini diambil dari referensi OpenH59 dan BELUM dicocokkan dengan paket
- * rekaman dari perangkat sendiri. Nilainya hanya referensi gaya hidup, bukan
+ * rekaman dari perangkat sendiri. Nilainya hanya referensi non-diagnosis, bukan
  * pengukuran medis.
  */
 export function parseBloodPressure(frame: Frame): BloodPressureReading | null {
