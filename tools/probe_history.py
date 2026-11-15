@@ -131,7 +131,7 @@ def show_steps(packets: list[bytes]) -> None:
         cal, steps, dist = (p[i] | p[i + 1] << 8 for i in (7, 9, 11))
         total += steps
         print(f"  20{bcd(p[1]):02d}-{bcd(p[2]):02d}-{bcd(p[3]):02d} {slot // 4:02d}:{slot % 4 * 15:02d}"
-              f"  langkah={steps}  kalori(raw)={cal}  jarak={dist} m")
+              f"  langkah={steps}  kalori={cal / 100:.1f} kkal  jarak={dist} m")
     print(f"  TOTAL langkah: {total}")
 
 
@@ -163,9 +163,11 @@ def show_slots(packets: list[bytes], unit: str) -> None:
         if p[1] == 0:
             interval = p[3] or 30
             continue
-        for i, v in enumerate(p[2:15]):
+        # Paket data pertama diawali 1 byte gema nomor hari, jadi hanya memuat 12 nilai.
+        values, first_slot = (p[3:15], 0) if p[1] == 1 else (p[2:15], 12 + (p[1] - 2) * 13)
+        for i, v in enumerate(values):
             if v:
-                minutes = ((p[1] - 1) * 13 + i) * interval
+                minutes = (first_slot + i) * interval
                 print(f"  {minutes // 60:02d}:{minutes % 60:02d}  {v} {unit}")
                 count += 1
     print(f"  {count} titik (interval {interval} menit)")
@@ -174,11 +176,17 @@ def show_slots(packets: list[bytes], unit: str) -> None:
 def show_spo2(body: bytes | None) -> None:
     if not body or len(body) < 3:
         return
-    pairs = body[1:]
-    for h in range(min(24, len(pairs) // 2)):
-        lo, hi = pairs[2 * h], pairs[2 * h + 1]
-        if hi:
-            print(f"  {h:02d}:00  min={lo}%  max={hi}%")
+    # Satu rekaman per hari: 1 byte nomor hari (0 = hari ini) + 24 pasang min/max per jam.
+    for offset in range(0, len(body) - 48, 49):
+        record = body[offset : offset + 49]
+        date = (datetime.now() - timedelta(days=record[0])).date()
+        count = 0
+        for h in range(24):
+            lo, hi = record[1 + 2 * h], record[2 + 2 * h]
+            if hi:
+                print(f"  {date} {h:02d}:00  min={lo}%  max={hi}%")
+                count += 1
+        print(f"  {date}: {count} jam terisi")
 
 
 def show_sleep(body: bytes | None) -> None:
@@ -227,11 +235,14 @@ async def main() -> None:
             print(f"Kanal data besar tidak bisa diaktifkan: {exc}")
             bc_ready = False
 
-        await band.request("Ringkasan hari ini (cmd 72)", CMD_TODAY)
+        for p in await band.request("Ringkasan hari ini (cmd 72)", CMD_TODAY):
+            # Tiga angka 24-bit big-endian; jumlahnya cocok dengan total slot cmd 67.
+            steps, cal, dist = (int.from_bytes(p[i : i + 3], "big") for i in (1, 7, 10))
+            print(f"  langkah={steps}  kalori={cal / 1000:.1f} kkal  jarak={dist} m")
 
         await band.request("Pengaturan pencatatan detak jantung otomatis (cmd 22, baca)", CMD_HR_LOG, bytes([1]))
 
-        show_steps(await band.request("Langkah per 15 menit (cmd 67)", CMD_STEPS, bytes([day, 0x0F, 0x00, 0x5F, 0x01])))
+        show_steps(await band.request("Langkah per jam (cmd 67)", CMD_STEPS, bytes([day, 0x0F, 0x00, 0x5F, 0x01])))
 
         # Band mengindeks riwayat dengan tengah malam lokal yang dikodekan seolah-olah UTC.
         midnight = calendar.timegm((target.year, target.month, target.day, 0, 0, 0))

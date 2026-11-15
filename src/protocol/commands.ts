@@ -11,6 +11,7 @@ export const Cmd = {
 
 export const RealtimeType = {
   HeartRate: 1,
+  BloodPressure: 2,
 } as const;
 
 export function batteryRequest(): Uint8Array {
@@ -51,4 +52,24 @@ export function parseRealtime(frame: Frame): RealtimeReading | null {
   if (errorCode !== 0) return { type, status: 'error', errorCode };
   const value = frame.bytes[3];
   return value === 0 ? { type, status: 'measuring' } : { type, status: 'value', value };
+}
+
+export type BloodPressureReading =
+  | { status: 'measuring' }
+  | { status: 'value'; systolic: number; diastolic: number }
+  | { status: 'error'; errorCode: number };
+
+/**
+ * Perkiraan tekanan darah (sensor optik, tanpa manset): [4] sistolik, [5] diastolik.
+ * Offset ini diambil dari referensi OpenH59 dan BELUM dicocokkan dengan paket
+ * rekaman dari perangkat sendiri. Nilainya hanya referensi gaya hidup, bukan
+ * pengukuran medis.
+ */
+export function parseBloodPressure(frame: Frame): BloodPressureReading | null {
+  if (frame.cmd !== Cmd.RealtimeStart || frame.failed || frame.bytes[1] !== RealtimeType.BloodPressure) return null;
+  const errorCode = frame.bytes[2];
+  if (errorCode !== 0) return { status: 'error', errorCode };
+  const systolic = frame.bytes[4];
+  const diastolic = frame.bytes[5];
+  return systolic !== 0 && diastolic !== 0 ? { status: 'value', systolic, diastolic } : { status: 'measuring' };
 }

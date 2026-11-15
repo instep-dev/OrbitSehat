@@ -37,7 +37,13 @@
           "bluetoothAlwaysPermission": "OrbitSehat memakai Bluetooth untuk membaca data kesehatan dari band Anda."
         }
       ],
-      "expo-dev-client"
-    ]
+      "expo-dev-client",
+      "expo-font"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "4c4fd31c-7969-4e17-9a32-312c6ccad052"
+      }
+    }
   }
 }

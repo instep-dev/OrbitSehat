@@ -12,6 +12,7 @@ import {
   fromHex,
   isNoData,
   parseBattery,
+  parseBloodPressure,
   parseFrame,
   parseRealtime,
   realtimeStart,
@@ -95,6 +96,29 @@ describe('detak jantung live', () => {
 
   it('mengabaikan paket perintah lain', () => {
     expect(parseRealtime(frame('6a 01 45 00 00 00 00 00 00 00 00 00 00 00 00 b0'))).toBeNull();
+  });
+});
+
+describe('perkiraan tekanan darah', () => {
+  // Paket sintetis mengikuti referensi OpenH59; belum ada rekaman dari perangkat sendiri.
+  const reading = (payload: number[]) => parseBloodPressure(parseFrame(buildFrame(Cmd.RealtimeStart, payload))!);
+
+  it('permintaan mulai dan stop memakai jenis 2', () => {
+    expect(toHex(realtimeStart(RealtimeType.BloodPressure))).toBe('69 02 01 00 00 00 00 00 00 00 00 00 00 00 00 6c');
+    expect(toHex(realtimeStop(RealtimeType.BloodPressure))).toBe('6a 02 00 00 00 00 00 00 00 00 00 00 00 00 00 6c');
+  });
+
+  it('sistolik di byte 4, diastolik di byte 5', () => {
+    expect(reading([2, 0, 72, 117, 73])).toEqual({ status: 'value', systolic: 117, diastolic: 73 });
+  });
+
+  it('masih mengukur selama salah satu nilai nol', () => {
+    expect(reading([2, 0, 72, 0, 0])).toEqual({ status: 'measuring' });
+  });
+
+  it('kode error dan paket jenis lain', () => {
+    expect(reading([2, 1])).toEqual({ status: 'error', errorCode: 1 });
+    expect(reading([1, 0, 70])).toBeNull();
   });
 });
 
