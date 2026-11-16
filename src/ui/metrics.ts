@@ -1,7 +1,7 @@
 import type MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type { ComponentProps } from 'react';
 
-import type { DayPoint } from '../protocol';
+import { sleepStageMinutes, type DayPoint, type SleepStage } from '../protocol';
 import type { DaySnapshot } from '../sync/syncDay';
 import { tones, type Tone } from './theme';
 
@@ -28,7 +28,7 @@ export const METRICS: Record<MetricKey, MetricInfo> = {
   hrv: { key: 'hrv', title: 'Variabilitas detak jantung (HRV)', icon: 'pulse', tone: tones.hrv, unit: 'ms', dailyLabel: 'Rata-rata ms' },
   stress: { key: 'stress', title: 'Stres', icon: 'meditation', tone: tones.stress, unit: '', dailyLabel: 'Rata-rata skor' },
   pressure: { key: 'pressure', title: 'Tekanan darah', icon: 'gauge', tone: tones.pressure, unit: 'mmHg', dailyLabel: null },
-  sleep: { key: 'sleep', title: 'Tidur', icon: 'sleep', tone: tones.sleep, unit: 'jam', dailyLabel: null },
+  sleep: { key: 'sleep', title: 'Tidur', icon: 'sleep', tone: tones.sleep, unit: 'jam', dailyLabel: 'Jam tidur' },
 };
 
 export const HOME_ORDER: MetricKey[] = ['activity', 'heart', 'spo2', 'hrv', 'stress', 'pressure', 'sleep'];
@@ -86,6 +86,10 @@ export function pointsOf(key: MetricKey, snapshot: DaySnapshot | null): DayPoint
 /** Satu angka per hari untuk diagram perbandingan; null bila hari itu tidak ada data. */
 export function dailyValue(key: MetricKey, snapshot: DaySnapshot | null): number | null {
   if (!snapshot) return null;
+  if (key === 'sleep') {
+    const sleep = sleepSummary(snapshot);
+    return sleep ? Math.round((sleep.totalMinutes / 60) * 10) / 10 : null;
+  }
   if (key === 'activity') {
     const { steps } = stepTotals(snapshot);
     return steps > 0 ? steps : null;
@@ -104,6 +108,44 @@ export function buckets(points: DayPoint[], bucketMinutes: number): (number | nu
     sizes[index] += 1;
   }
   return sums.map((sum, index) => (sizes[index] === 0 ? null : sum / sizes[index]));
+}
+
+export const SLEEP_STAGE_ORDER: SleepStage[] = ['deep', 'light', 'rem', 'awake'];
+
+export const SLEEP_STAGE_LABEL: Record<SleepStage, string> = {
+  deep: 'Tidur dalam',
+  light: 'Tidur ringan',
+  rem: 'REM',
+  awake: 'Terjaga',
+};
+
+export const SLEEP_STAGE_COLOR: Record<SleepStage, string> = {
+  deep: '#27348b',
+  light: '#7c8cf0',
+  rem: '#b48cf2',
+  awake: '#f2b84b',
+};
+
+/** Ringkasan tidur satu hari; null bila perangkat tidak punya data tidur untuk hari itu. */
+export function sleepSummary(snapshot: DaySnapshot | null) {
+  const night = snapshot?.sleep;
+  if (!night || night.segments.length === 0) return null;
+  const stages = sleepStageMinutes(night);
+  return {
+    night,
+    stages,
+    /**
+     * Total tidur dari mulai sampai bangun, termasuk waktu terjaga di tengah
+     * malam. Sama dengan "Total sleep time" di QWatch Pro, yang juga menghitung
+     * persentase tiap tahap terhadap angka ini.
+     */
+    totalMinutes: stages.light + stages.deep + stages.rem + stages.awake,
+  };
+}
+
+/** 249 menjadi "4 j 09 m". */
+export function duration(minutes: number): string {
+  return `${Math.floor(minutes / 60)} j ${pad(minutes % 60)} m`;
 }
 
 // Rentang umum skor stres pada perangkat sejenis; hanya label, bukan penilaian klinis.

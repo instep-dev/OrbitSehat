@@ -8,10 +8,13 @@ import {
   heartRateHistoryRequest,
   parseFrame,
   parseHeartRateHistory,
+  parseSleep,
   parseSlotHistory,
   parseSpo2,
   parseSteps,
   parseTodaySummary,
+  sleepRequest,
+  sleepStageMinutes,
   slotHistoryRequest,
   spo2Request,
   stepsRequest,
@@ -198,5 +201,61 @@ describe('riwayat SpO2', () => {
     body[49 + 1 + 2 * 7] = 95;
     body[49 + 2 + 2 * 7] = 97;
     expect(parseSpo2(body)).toEqual([{ dayOffset: 0, hour: 7, min: 95, max: 97 }]);
+  });
+});
+
+describe('riwayat tidur', () => {
+  // Direkam 2026-11-16: tidur 01:12 sampai 05:21.
+  const recorded = () => {
+    const frames = new BcReassembler().push(
+      fromHex(
+        'bc 27 1f 00 be 2f 01 00 1c 48 00 41 01 02 17 03 16 02 25 03 02 05 02 02 1f 03 0a 02 23 04 12 02 2e 03 0b 02 0c',
+      ),
+    );
+    expect(frames).toHaveLength(1);
+    expect(frames[0].crcOk).toBe(true);
+    return frames[0].body;
+  };
+
+  it('permintaan sama dengan yang dijawab perangkat', () => {
+    expect(toHex(sleepRequest())).toBe('bc 27 02 00 81 80 ff 01');
+  });
+
+  it('membaca jam mulai, jam bangun, dan urutan tahap', () => {
+    const [night] = parseSleep(recorded());
+    expect(night.dayOffset).toBe(0);
+    expect(night.startMinute).toBe(1 * 60 + 12);
+    expect(night.endMinute).toBe(5 * 60 + 21);
+    expect(night.segments).toHaveLength(12);
+    expect(night.segments[0]).toEqual({ stage: 'light', minutes: 23 });
+    expect(night.segments[4]).toEqual({ stage: 'awake', minutes: 2 });
+    expect(night.segments[8]).toEqual({ stage: 'rem', minutes: 18 });
+  });
+
+  it('jumlah menit tiap tahap sama dengan lama tidur', () => {
+    const [night] = parseSleep(recorded());
+    const totals = sleepStageMinutes(night);
+    expect(totals).toEqual({ light: 184, deep: 45, rem: 18, awake: 2 });
+    expect(totals.light + totals.deep + totals.rem + totals.awake).toBe(night.endMinute - night.startMinute);
+  });
+
+  it('membaca beberapa malam memakai panjang rekaman', () => {
+    const body = Uint8Array.from([
+      2,
+      0, 8, 0x48, 0x00, 0x41, 0x01, 2, 30, 3, 20,
+      1, 6, 0x6e, 0x05, 0x2c, 0x01, 2, 45,
+    ]);
+    const nights = parseSleep(body);
+    expect(nights.map((n) => n.dayOffset)).toEqual([0, 1]);
+    // Malam kedua mulai 23:10 dan selesai 05:00: mulai lebih besar dari selesai.
+    expect(nights[1].startMinute).toBe(23 * 60 + 10);
+    expect(nights[1].endMinute).toBe(5 * 60);
+    expect(nights[1].segments).toEqual([{ stage: 'light', minutes: 45 }]);
+  });
+
+  it('balasan tanpa malam dan rekaman terpotong tidak membuat galat', () => {
+    expect(parseSleep(Uint8Array.from([0]))).toEqual([]);
+    expect(parseSleep(new Uint8Array())).toEqual([]);
+    expect(parseSleep(Uint8Array.from([1, 0, 28, 0x48, 0x00]))).toEqual([]);
   });
 });

@@ -151,16 +151,18 @@ export interface CompareBar {
 }
 
 /** Diagram perbandingan antar hari: satu batang per hari, hari ini disorot. */
-export function CompareBars(props: { bars: CompareBar[]; tone: Tone; floor?: number }) {
+export function CompareBars(props: { bars: CompareBar[]; tone: Tone; floor?: number; decimals?: number }) {
   const present = props.bars.map((b) => b.value).filter((v): v is number => v !== null);
   const floor = props.floor ?? 0;
   const ceiling = Math.max(...present, floor + 1);
+  const format = (value: number) =>
+    value.toLocaleString('id-ID', { minimumFractionDigits: props.decimals ?? 0, maximumFractionDigits: props.decimals ?? 0 });
   return (
     <View style={styles.compare}>
       {props.bars.map((bar) => (
         <View key={bar.label} style={styles.compareSlot}>
           <Text style={[styles.compareValue, bar.highlight && { color: props.tone.ink, fontWeight: '800' }]}>
-            {bar.value === null ? '–' : Math.round(bar.value).toLocaleString('id-ID')}
+            {bar.value === null ? '–' : format(bar.value)}
           </Text>
           <View style={styles.compareTrack}>
             <View
@@ -177,6 +179,42 @@ export function CompareBars(props: { bars: CompareBar[]; tone: Tone; floor?: num
           </Text>
         </View>
       ))}
+    </View>
+  );
+}
+
+export interface TimelineSegment {
+  key: string;
+  minutes: number;
+  color: string;
+}
+
+/** Garis waktu satu malam: tiap ruas selebar lamanya, diwarnai menurut tahap tidur. */
+export function StageTimeline(props: {
+  segments: TimelineSegment[];
+  startLabel: string;
+  endLabel: string;
+  legend: { label: string; color: string }[];
+}) {
+  return (
+    <View style={styles.timelineWrap}>
+      <View style={styles.timeline}>
+        {props.segments.map((segment) => (
+          <View key={segment.key} style={{ flex: segment.minutes, backgroundColor: segment.color }} />
+        ))}
+      </View>
+      <View style={styles.axis}>
+        <Text style={styles.axisLabel}>{props.startLabel}</Text>
+        <Text style={styles.axisLabel}>{props.endLabel}</Text>
+      </View>
+      <View style={styles.legend}>
+        {props.legend.map((item) => (
+          <View key={item.label} style={styles.legendItem}>
+            <View style={[styles.legendDot, { backgroundColor: item.color }]} />
+            <Text style={styles.legendText}>{item.label}</Text>
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
@@ -291,6 +329,12 @@ const styles = StyleSheet.create({
   compareValue: { fontSize: 10, color: colors.muted, marginBottom: 4 },
   compareTrack: { height: CHART_HEIGHT, justifyContent: 'flex-end', alignItems: 'center', alignSelf: 'stretch' },
   compareLabel: { fontSize: 10, color: colors.muted, marginTop: 6 },
+  timelineWrap: { marginTop: 16 },
+  timeline: { flexDirection: 'row', height: 28, borderRadius: 8, overflow: 'hidden' },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 10 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', marginRight: 14, marginBottom: 4 },
+  legendDot: { width: 10, height: 10, borderRadius: 3, marginRight: 5 },
+  legendText: { fontSize: 11, color: colors.muted },
   empty: { fontSize: 13, color: colors.muted, marginTop: 14 },
   note: { fontSize: 12, color: colors.muted, marginTop: 10, lineHeight: 17 },
   button: {

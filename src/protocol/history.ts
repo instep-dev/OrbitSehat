@@ -2,8 +2,7 @@ import { buildBcFrame } from './bc';
 import { buildFrame, isNoData, type Frame } from './frame';
 
 // Perintah riwayat. Semua format di sini dicocokkan dengan paket nyata dari
-// band AirFit Helio (2026-11-15). Riwayat tidur belum ada karena band belum
-// pernah mengembalikan data tidur untuk dicocokkan.
+// perangkat (2026-11-15; tidur 2026-11-16).
 
 export const HistoryCmd = {
   HeartRate: 21,
@@ -14,6 +13,7 @@ export const HistoryCmd = {
 } as const;
 
 export const BcType = {
+  Sleep: 0x27,
   Spo2: 0x2a,
 } as const;
 
@@ -185,4 +185,62 @@ export function parseSpo2(body: Uint8Array): Spo2Hour[] {
     }
   }
   return hours;
+}
+
+// ── Riwayat tidur (kanal data besar, tipe 0x27) ──────────────────────────────
+
+export type SleepStage = 'light' | 'deep' | 'rem' | 'awake';
+
+const SLEEP_STAGES: Record<number, SleepStage> = { 2: 'light', 3: 'deep', 4: 'rem', 5: 'awake' };
+
+export interface SleepSegment {
+  stage: SleepStage;
+  minutes: number;
+}
+
+export interface SleepNight {
+  /** Hari bangun: 0 = tidur yang berakhir hari ini, 1 = kemarin, dst. */
+  dayOffset: number;
+  /** Menit sejak tengah malam. Bila lebih besar dari endMinute, tidur dimulai sebelum tengah malam. */
+  startMinute: number;
+  endMinute: number;
+  /** Urut waktu dari mulai tidur sampai bangun. */
+  segments: SleepSegment[];
+}
+
+/** Meminta semua malam yang masih tersimpan di perangkat. */
+export function sleepRequest(): Uint8Array {
+  return buildBcFrame(BcType.Sleep, [0xff, 0x01]);
+}
+
+/**
+ * Body: [0] jumlah malam, lalu per malam:
+ *   [0] nomor hari, [1] panjang sisa rekaman (byte), [2..3] menit mulai, [4..5] menit selesai (u16 LE),
+ *   diikuti pasangan (kode tahap, menit). Jumlah menit semua pasangan sama dengan lama tidur.
+ * Kode tahap: 2 ringan, 3 dalam, 4 REM, 5 terjaga. Pasangan berkode lain dilewati.
+ */
+export function parseSleep(body: Uint8Array): SleepNight[] {
+  const nights: SleepNight[] = [];
+  if (body.length < 1) return nights;
+  let at = 1;
+  for (let n = 0; n < body[0] && at + 2 <= body.length; n++) {
+    const dayOffset = body[at];
+    const length = body[at + 1];
+    const end = at + 2 + length;
+    if (length < 4 || end > body.length) break;
+    const segments: SleepSegment[] = [];
+    for (let i = at + 6; i + 2 <= end; i += 2) {
+      const stage = SLEEP_STAGES[body[i]];
+      if (stage && body[i + 1] > 0) segments.push({ stage, minutes: body[i + 1] });
+    }
+    nights.push({ dayOffset, startMinute: u16le(body, at + 2), endMinute: u16le(body, at + 4), segments });
+    at = end;
+  }
+  return nights;
+}
+
+export function sleepStageMinutes(night: SleepNight): Record<SleepStage, number> {
+  const totals: Record<SleepStage, number> = { light: 0, deep: 0, rem: 0, awake: 0 };
+  for (const segment of night.segments) totals[segment.stage] += segment.minutes;
+  return totals;
 }

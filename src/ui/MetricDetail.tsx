@@ -12,6 +12,7 @@ import {
   Icon,
   Note,
   ProgressBar,
+  StageTimeline,
   Stats,
   Subtitle,
   type CompareBar,
@@ -19,14 +20,19 @@ import {
 import { timeOf, type LiveMeasurement, type PressureEstimate } from './Dashboard';
 import {
   METRICS,
+  SLEEP_STAGE_COLOR,
+  SLEEP_STAGE_LABEL,
+  SLEEP_STAGE_ORDER,
   STEP_GOAL,
   buckets,
   clock,
   dailyValue,
   dayLabel,
+  duration,
   longDate,
   dateOfOffset,
   pointsOf,
+  sleepSummary,
   stepTotals,
   stressLevel,
   summarize,
@@ -180,6 +186,47 @@ function DayContent(props: MetricDetailProps & { snapshot: DaySnapshot | null })
     );
   }
 
+  if (props.metric === 'sleep') {
+    const sleep = sleepSummary(snapshot);
+    if (!sleep) {
+      return (
+        <>
+          <BigValue value="--" tone={tone} />
+          <Subtitle>Perangkat tidak punya data tidur untuk hari ini.</Subtitle>
+        </>
+      );
+    }
+    const { night, stages, totalMinutes } = sleep;
+    return (
+      <>
+        <BigValue value={duration(totalMinutes)} unit="total tidur" tone={tone} />
+        <Subtitle>
+          {clock(night.startMinute)} – {clock(night.endMinute)}
+          {night.startMinute > night.endMinute ? ' (mulai malam sebelumnya)' : ''}
+        </Subtitle>
+        <StageTimeline
+          segments={night.segments.map((segment, index) => ({
+            key: String(index),
+            minutes: segment.minutes,
+            color: SLEEP_STAGE_COLOR[segment.stage],
+          }))}
+          startLabel={clock(night.startMinute)}
+          endLabel={clock(night.endMinute)}
+          legend={SLEEP_STAGE_ORDER.map((stage) => ({ label: SLEEP_STAGE_LABEL[stage], color: SLEEP_STAGE_COLOR[stage] }))}
+        />
+        {SLEEP_STAGE_ORDER.map((stage) => (
+          <View key={stage} style={styles.readingRow}>
+            <Text style={styles.readingTime}>{SLEEP_STAGE_LABEL[stage]}</Text>
+            <Text style={styles.readingValue}>
+              {duration(stages[stage])}
+              {totalMinutes > 0 ? ` · ${Math.round((stages[stage] / totalMinutes) * 100)}%` : ''}
+            </Text>
+          </View>
+        ))}
+      </>
+    );
+  }
+
   const points = pointsOf(props.metric, snapshot);
   const summary = summarize(points);
   const showLive = props.metric === 'heart' && props.live === 'heart';
@@ -245,6 +292,7 @@ function Comparison(props: MetricDetailProps) {
       highlight: offset === 0,
     };
   });
+  const decimals = props.metric === 'sleep' ? 1 : 0;
   const today = bars[bars.length - 1].value;
   const earlier = bars.slice(0, -1).map((bar) => bar.value).filter((v): v is number => v !== null);
   const earlierAvg = earlier.length > 0 ? earlier.reduce((sum, v) => sum + v, 0) / earlier.length : null;
@@ -252,14 +300,16 @@ function Comparison(props: MetricDetailProps) {
   let caption = 'Belum ada data hari lain untuk dibandingkan.';
   if (today !== null && earlierAvg !== null) {
     const change = Math.round(((today - earlierAvg) / earlierAvg) * 100);
-    caption = `Hari ini ${Math.round(today).toLocaleString('id-ID')}, rata-rata ${earlier.length} hari sebelumnya ${Math.round(earlierAvg).toLocaleString('id-ID')} (${change >= 0 ? '+' : ''}${change}%).`;
+    const show = (value: number) =>
+      value.toLocaleString('id-ID', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    caption = `Hari ini ${show(today)}, rata-rata ${earlier.length} hari sebelumnya ${show(earlierAvg)} (${change >= 0 ? '+' : ''}${change}%).`;
   } else if (today === null && earlierAvg !== null) {
     caption = 'Belum ada data hari ini untuk dibandingkan.';
   }
 
   return (
     <Card tone={tone} title="Perbandingan 7 hari" badge={metric.dailyLabel ?? undefined}>
-      <CompareBars bars={bars} tone={tone} floor={props.metric === 'spo2' ? 85 : 0} />
+      <CompareBars bars={bars} tone={tone} floor={props.metric === 'spo2' ? 85 : 0} decimals={decimals} />
       <Note>{caption}</Note>
     </Card>
   );
