@@ -1,0 +1,317 @@
+import { useState } from 'react';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+
+import { FORGOT_PASSWORD_URL, type Session, type SyncStatus } from '../api/client';
+import { Button, Card, Icon, Subtitle } from './components';
+import { pad } from './metrics';
+import { colors, tones } from './theme';
+
+const timeOf = (date: Date) => `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+
+function Header(props: { title: string; onBack: () => void }) {
+  return (
+    <View style={styles.header}>
+      <Pressable onPress={props.onBack} hitSlop={12} accessibilityRole="button" accessibilityLabel="Kembali">
+        <Icon name="arrow-left" size={26} color={colors.ink} />
+      </Pressable>
+      <Text style={styles.headerTitle}>{props.title}</Text>
+    </View>
+  );
+}
+
+/** Login Portal Pasien EpicSehat: nomor telepon dan password. */
+export function LoginScreen(props: {
+  busy: boolean;
+  error: string | null;
+  onSubmit: (phone: string, password: string) => void;
+  onBack: () => void;
+}) {
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const ready = phone.trim().length >= 8 && password.length > 0 && !props.busy;
+
+  return (
+    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <Header title="Masuk ke EpicSehat" onBack={props.onBack} />
+      <Text style={styles.lead}>
+        Gunakan nomor telepon dan password Portal Pasien EpicSehat Anda. Setelah masuk, data dari perangkat dapat
+        dikirim ke klinik Anda.
+      </Text>
+
+      <Text style={styles.label}>Nomor telepon</Text>
+      <TextInput
+        style={styles.input}
+        value={phone}
+        onChangeText={setPhone}
+        keyboardType="phone-pad"
+        autoComplete="tel"
+        placeholder="08xxxxxxxxxx"
+        placeholderTextColor={colors.faint}
+        editable={!props.busy}
+      />
+
+      <Text style={styles.label}>Password</Text>
+      <View style={styles.passwordRow}>
+        <TextInput
+          style={[styles.input, styles.passwordInput]}
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry={!showPassword}
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="password"
+          placeholder="Password Portal Pasien"
+          placeholderTextColor={colors.faint}
+          editable={!props.busy}
+          onSubmitEditing={() => ready && props.onSubmit(phone.trim(), password)}
+        />
+        <Pressable
+          onPress={() => setShowPassword((shown) => !shown)}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+          style={styles.eye}
+        >
+          <Icon name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={22} color={colors.muted} />
+        </Pressable>
+      </View>
+
+      {props.error ? <Text style={styles.error}>{props.error}</Text> : null}
+
+      <View style={styles.action}>
+        <Button
+          label={props.busy ? 'Memeriksa...' : 'Masuk'}
+          onPress={() => props.onSubmit(phone.trim(), password)}
+          disabled={!ready}
+        />
+      </View>
+
+      <Pressable
+        onPress={() => void Linking.openURL(FORGOT_PASSWORD_URL)}
+        hitSlop={10}
+        accessibilityRole="link"
+        style={styles.linkWrap}
+      >
+        <Text style={styles.link}>Lupa password?</Text>
+      </Pressable>
+      <Text style={styles.small}>
+        Belum punya password? Minta link pembuatan password ke klinik EpicSehat tempat Anda terdaftar.
+      </Text>
+    </ScrollView>
+  );
+}
+
+const SHARED_DATA = [
+  'Langkah, jarak, dan kalori',
+  'Detak jantung',
+  'Oksigen darah (SpO2)',
+  'Variabilitas detak jantung (HRV)',
+  'Tidur dan tahap tidur',
+  'Skor stres (referensi non-klinis)',
+  'Perkiraan tekanan darah (referensi non-diagnosis)',
+];
+
+/** Persetujuan pasien sebelum data pertama kali dikirim ke EpicSehat. */
+export function ConsentScreen(props: {
+  busy: boolean;
+  error: string | null;
+  onAgree: () => void;
+  onBack: () => void;
+}) {
+  return (
+    <ScrollView contentContainerStyle={styles.content}>
+      <Header title="Persetujuan berbagi data" onBack={props.onBack} />
+      <Text style={styles.lead}>
+        Dengan menyetujui, OrbitSehat mengirim data berikut dari perangkat Anda ke EpicSehat, untuk dilihat dokter dan
+        staf medis di klinik Anda:
+      </Text>
+      {SHARED_DATA.map((item) => (
+        <View key={item} style={styles.bullet}>
+          <Icon name="check-circle-outline" size={18} color={tones.activity.accent} />
+          <Text style={styles.bulletText}>{item}</Text>
+        </View>
+      ))}
+      <Text style={styles.paragraph}>
+        Skor stres dan perkiraan tekanan darah adalah perkiraan dari perangkat. Keduanya hanya ditampilkan sebagai
+        referensi dan tidak dipakai untuk diagnosis maupun perhitungan risiko kesehatan Anda.
+      </Text>
+      <Text style={styles.paragraph}>
+        Anda dapat berhenti mengirim data kapan saja dengan keluar dari akun EpicSehat di aplikasi ini.
+      </Text>
+
+      {props.error ? <Text style={styles.error}>{props.error}</Text> : null}
+
+      <View style={styles.action}>
+        <Button label={props.busy ? 'Menyimpan...' : 'Saya setuju'} onPress={props.onAgree} disabled={props.busy} />
+      </View>
+      <View style={styles.secondary}>
+        <Button label="Nanti saja" onPress={props.onBack} tone={tones.neutral} variant="outline" disabled={props.busy} />
+      </View>
+    </ScrollView>
+  );
+}
+
+export interface AccountCardProps {
+  /** false selama sesi tersimpan masih dibaca saat aplikasi baru dibuka. */
+  ready: boolean;
+  session: Session | null;
+  status: SyncStatus | null;
+  uploading: boolean;
+  lastUploadedAt: Date | null;
+  error: string | null;
+  onLogin: () => void;
+  onConsent: () => void;
+  onRetry: () => void;
+  onUpload: () => void;
+  onLogout: () => void;
+}
+
+/** Kartu beranda: keadaan sambungan ke EpicSehat dan aksi berikutnya. */
+export function AccountCard(props: AccountCardProps) {
+  if (!props.ready) return null;
+  const tone = tones.spo2;
+
+  if (!props.session) {
+    return (
+      <Card
+        tone={tone}
+        title="EpicSehat"
+        icon="cloud-upload-outline"
+        footer={<Button label="Masuk ke EpicSehat" icon="login" onPress={props.onLogin} tone={tone} />}
+      >
+        <Subtitle>Masuk dengan akun Portal Pasien agar data Anda dapat dipantau tim medis.</Subtitle>
+      </Card>
+    );
+  }
+
+  const logout = (
+    <Pressable onPress={props.onLogout} hitSlop={10} accessibilityRole="button" style={styles.logout}>
+      <Text style={styles.logoutText}>Keluar dari akun</Text>
+    </Pressable>
+  );
+  const signedIn = <Text style={styles.signedIn}>Masuk sebagai {props.session.patientName}</Text>;
+  const error = props.error ? <Text style={styles.cardError}>{props.error}</Text> : null;
+
+  if (!props.status) {
+    return (
+      <Card
+        tone={tone}
+        title="EpicSehat"
+        icon="cloud-upload-outline"
+        footer={
+          <>
+            <Button label="Coba lagi" onPress={props.onRetry} tone={tone} variant="outline" />
+            {logout}
+          </>
+        }
+      >
+        {signedIn}
+        {error ?? <Subtitle>Memeriksa status akun...</Subtitle>}
+      </Card>
+    );
+  }
+
+  if (!props.status.consentGranted) {
+    return (
+      <Card
+        tone={tone}
+        title="EpicSehat"
+        icon="cloud-upload-outline"
+        footer={
+          <>
+            <Button label="Beri persetujuan" onPress={props.onConsent} tone={tone} />
+            {logout}
+          </>
+        }
+      >
+        {signedIn}
+        <Subtitle>Data belum dikirim. Persetujuan Anda diperlukan sebelum data dibagikan ke klinik.</Subtitle>
+        {error}
+      </Card>
+    );
+  }
+
+  if (!props.status.syncEnabled) {
+    return (
+      <Card tone={tone} title="EpicSehat" icon="cloud-upload-outline" footer={logout}>
+        {signedIn}
+        <Subtitle>Pengiriman data untuk akun ini sedang dinonaktifkan. Hubungi klinik Anda.</Subtitle>
+        {error}
+      </Card>
+    );
+  }
+
+  return (
+    <Card
+      tone={tone}
+      title="EpicSehat"
+      icon="cloud-check-outline"
+      footer={
+        <>
+          <Button
+            label={props.uploading ? 'Mengirim...' : 'Kirim sekarang'}
+            icon="cloud-upload-outline"
+            onPress={props.onUpload}
+            tone={tone}
+            variant="outline"
+            disabled={props.uploading}
+          />
+          {logout}
+        </>
+      }
+    >
+      {signedIn}
+      <Text style={styles.uploadStatus}>
+        {props.lastUploadedAt ? `Terkirim terakhir ${timeOf(props.lastUploadedAt)}` : 'Belum ada data terkirim'}
+      </Text>
+      <Subtitle>
+        Dikirim otomatis setiap {props.status.syncIntervalMinutes} menit selama aplikasi terbuka dan perangkat
+        tersambung.
+      </Subtitle>
+      {error}
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: 16, paddingBottom: 40 },
+  header: { flexDirection: 'row', alignItems: 'center' },
+  headerTitle: { fontSize: 20, fontWeight: '800', color: colors.ink, marginLeft: 12 },
+  lead: { fontSize: 14, color: colors.muted, lineHeight: 20, marginTop: 12, marginBottom: 8 },
+  label: { fontSize: 13, fontWeight: '700', color: colors.ink, marginTop: 14, marginBottom: 6 },
+  input: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 16,
+    color: colors.ink,
+  },
+  passwordRow: { justifyContent: 'center' },
+  passwordInput: { paddingRight: 48 },
+  eye: { position: 'absolute', right: 14 },
+  error: {
+    backgroundColor: colors.dangerSurface,
+    color: colors.danger,
+    padding: 12,
+    borderRadius: 12,
+    marginTop: 14,
+    fontSize: 13,
+  },
+  action: { marginTop: 20 },
+  secondary: { marginTop: 10 },
+  linkWrap: { alignSelf: 'center', marginTop: 16, paddingVertical: 4 },
+  link: { fontSize: 14, fontWeight: '700', color: '#1c6dd0' },
+  small: { fontSize: 12, color: colors.muted, textAlign: 'center', marginTop: 10, lineHeight: 17 },
+  bullet: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
+  bulletText: { fontSize: 14, color: colors.ink, marginLeft: 8, flex: 1 },
+  paragraph: { fontSize: 13, color: colors.muted, lineHeight: 19, marginTop: 14 },
+  signedIn: { fontSize: 15, fontWeight: '700', color: colors.ink },
+  uploadStatus: { fontSize: 13, fontWeight: '700', color: colors.ink, marginTop: 6 },
+  cardError: { fontSize: 12, color: colors.danger, marginTop: 6, lineHeight: 17 },
+  logout: { alignSelf: 'center', marginTop: 10, paddingVertical: 4 },
+  logoutText: { fontSize: 12, color: colors.muted, textDecorationLine: 'underline' },
+});

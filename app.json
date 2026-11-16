@@ -34,11 +34,12 @@
         {
           "isBackgroundEnabled": false,
           "neverForLocation": true,
-          "bluetoothAlwaysPermission": "OrbitSehat memakai Bluetooth untuk membaca data kesehatan dari band Anda."
+          "bluetoothAlwaysPermission": "OrbitSehat memakai Bluetooth untuk membaca data kesehatan dari perangkat Anda."
         }
       ],
       "expo-dev-client",
-      "expo-font"
+      "expo-font",
+      "expo-secure-store"
     ],
     "extra": {
       "eas": {

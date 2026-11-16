@@ -2,6 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   BackHandler,
   FlatList,
   Platform,
@@ -34,7 +35,12 @@ import {
   toHex,
   type Battery,
 } from './src/protocol';
+import { ApiError, getStatus, grantConsent, login, uploadDay, type Session, type SyncStatus } from './src/api/client';
+import { clearSession, loadSession, saveSession } from './src/api/sessionStore';
+import { buildSyncPayload, type SyncPayload } from './src/sync/payload';
 import { syncDay, type DaySnapshot } from './src/sync/syncDay';
+import { DayUploader } from './src/sync/uploader';
+import { AccountCard, ConsentScreen, LoginScreen } from './src/ui/Account';
 import { Button, Footer, Icon } from './src/ui/components';
 import { Dashboard, type LiveMeasurement, type PressureEstimate } from './src/ui/Dashboard';
 import { MetricDetail, WEEK_DAYS } from './src/ui/MetricDetail';
@@ -42,7 +48,14 @@ import type { MetricKey } from './src/ui/metrics';
 import { colors, heroGradient } from './src/ui/theme';
 
 type Phase = 'idle' | 'scanning' | 'connecting' | 'connected';
-type Screen = { name: 'home' } | { name: 'detail'; metric: MetricKey } | { name: 'diagnostics' };
+type Screen =
+  | { name: 'home' }
+  | { name: 'detail'; metric: MetricKey }
+  | { name: 'diagnostics' }
+  | { name: 'login' }
+  | { name: 'consent' };
+
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 const SCAN_SECONDS = 12;
 const MEASURE_SECONDS = { heart: 60, pressure: 90 };
@@ -68,8 +81,29 @@ export default function App() {
   const [live, setLive] = useState<LiveMeasurement>(null);
   const [liveBpm, setLiveBpm] = useState<number | null>(null);
   const [pressures, setPressures] = useState<PressureEstimate[]>([]);
+  // Akun Portal Pasien EpicSehat dan keadaan pengiriman data.
+  const [sessionReady, setSessionReady] = useState(false);
+  const [session, setSession] = useState<Session | null>(null);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus | null>(null);
+  const [accountBusy, setAccountBusy] = useState(false);
+  const [accountError, setAccountError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [lastUploadedAt, setLastUploadedAt] = useState<Date | null>(null);
 
   const client = useRef<BandClient | null>(null);
+  const sessionRef = useRef<Session | null>(null);
+  const syncStatusRef = useRef<SyncStatus | null>(null);
+  const deviceRef = useRef<{ id: string; name: string } | null>(null);
+  const pressuresRef = useRef<PressureEstimate[]>([]);
+  const uploadingRef = useRef(false);
+  const lastAutoSyncAt = useRef(0);
+  const uploader = useRef(
+    new DayUploader((payload) => {
+      const current = sessionRef.current;
+      if (!current) throw new ApiError('Sesi berakhir. Silakan masuk kembali.', 401);
+      return uploadDay(current.accessToken, payload);
+    }),
+  );
   // Salinan state untuk dibaca dari listener paket dan dari loop sinkronisasi, yang tidak ikut render ulang.
   const liveRef = useRef<LiveMeasurement>(null);
   const daysRef = useRef<Record<number, DaySnapshot>>({});
@@ -97,9 +131,91 @@ export default function App() {
     setDays(daysRef.current);
   };
 
+  const applySession = (next: Session | null) => {
+    sessionRef.current = next;
+    setSession(next);
+  };
+
+  const applyStatus = (next: SyncStatus | null) => {
+    syncStatusRef.current = next;
+    setSyncStatus(next);
+  };
+
+  /** Lupakan akun di ponsel ini; data yang sudah terkirim tetap ada di EpicSehat. */
+  const signOut = async (note: string | null) => {
+    applySession(null);
+    applyStatus(null);
+    uploader.current.reset();
+    setLastUploadedAt(null);
+    setAccountError(note);
+    await clearSession();
+  };
+
+  /** Tangani galat dari EpicSehat; sesi yang ditolak berarti pasien harus masuk kembali. */
+  const handleApiError = async (error: unknown) => {
+    if (error instanceof ApiError && error.sessionExpired) {
+      await signOut('Sesi EpicSehat berakhir. Silakan masuk kembali.');
+    } else {
+      setAccountError(errorText(error));
+    }
+  };
+
+  const refreshStatus = async (): Promise<SyncStatus | null> => {
+    const current = sessionRef.current;
+    if (!current) return null;
+    try {
+      const status = await getStatus(current.accessToken);
+      applyStatus(status);
+      setAccountError(null);
+      return status;
+    } catch (error) {
+      await handleApiError(error);
+      return null;
+    }
+  };
+
+  /**
+   * Kirim ke EpicSehat semua hari yang sudah diambil dari perangkat dan berubah
+   * sejak terakhir terkirim. Diam-diam tidak melakukan apa pun bila pasien
+   * belum masuk, belum memberi persetujuan, atau pengiriman dinonaktifkan.
+   */
+  const pushToEpicSehat = async () => {
+    const status = syncStatusRef.current;
+    const device = deviceRef.current;
+    if (!sessionRef.current || !status?.consentGranted || !status.syncEnabled || !device) return;
+    if (uploadingRef.current) return;
+
+    const utcOffsetMinutes = -new Date().getTimezoneOffset();
+    const payloads = Object.values(daysRef.current)
+      .map((snapshot) => buildSyncPayload(snapshot, device, pressuresRef.current, utcOffsetMinutes))
+      .filter((payload): payload is SyncPayload => payload !== null);
+    if (payloads.length === 0) return;
+
+    uploadingRef.current = true;
+    setUploading(true);
+    try {
+      await uploader.current.push(payloads);
+      setLastUploadedAt(new Date());
+      setAccountError(null);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 403) {
+        // Persetujuan dicabut atau pengiriman dinonaktifkan sejak status terakhir dibaca.
+        await refreshStatus();
+        setAccountError(errorText(error));
+      } else {
+        await handleApiError(error);
+      }
+    } finally {
+      uploadingRef.current = false;
+      setUploading(false);
+    }
+  };
+
   const resetToIdle = useCallback((note: string) => {
     clearTimers();
     client.current = null;
+    deviceRef.current = null;
+    pressuresRef.current = [];
     daysRef.current = {};
     syncingRef.current = false;
     setLiveState(null);
@@ -124,6 +240,48 @@ export default function App() {
     },
     [],
   );
+
+  // Saat aplikasi dibuka: pulihkan sesi EpicSehat yang tersimpan, lalu baca statusnya.
+  useEffect(() => {
+    void (async () => {
+      applySession(await loadSession());
+      setSessionReady(true);
+      await refreshStatus();
+    })();
+    // Hanya sekali saat aplikasi dibuka.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Pengiriman otomatis sesuai jarak waktu yang diatur Super Admin EpicSehat.
+  // Timer JavaScript bisa tertunda saat aplikasi di latar belakang, jadi jadwal
+  // juga diperiksa ulang tiap kali aplikasi kembali ke depan.
+  const autoSyncActive = phase === 'connected' && !!session && !!syncStatus?.consentGranted && syncStatus.syncEnabled;
+  const intervalMinutes = syncStatus?.syncIntervalMinutes ?? 60;
+  useEffect(() => {
+    if (!autoSyncActive) return;
+    const intervalMs = Math.max(1, intervalMinutes) * 60_000;
+    const runIfDue = () => {
+      if (Date.now() - lastAutoSyncAt.current < intervalMs) return;
+      if (syncingRef.current || liveRef.current) return; // dicoba lagi pada pemeriksaan berikutnya
+      lastAutoSyncAt.current = Date.now();
+      void (async () => {
+        await refreshStatus(); // ikut memperbarui jarak waktu bila Super Admin mengubahnya
+        // Hari ini dan kemarin, supaya data menjelang tengah malam ikut lengkap.
+        await loadDays([0, 1], true, false);
+      })();
+    };
+    if (lastAutoSyncAt.current === 0) lastAutoSyncAt.current = Date.now();
+    const timer = setInterval(runIfDue, 60_000);
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') runIfDue();
+    });
+    return () => {
+      clearInterval(timer);
+      subscription.remove();
+    };
+    // loadDays dan refreshStatus hanya membaca ref, jadi aman dipakai dari closure lama.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoSyncActive, intervalMinutes]);
 
   // Tombol kembali Android: dari detail/diagnostik kembali ke beranda, bukan menutup aplikasi.
   useEffect(() => {
@@ -225,6 +383,50 @@ export default function App() {
       setSyncing(false);
       setWeekProgress(null);
     }
+    // Apa pun yang baru diambil dari perangkat langsung diteruskan ke EpicSehat.
+    await pushToEpicSehat();
+  };
+
+  const submitLogin = async (phone: string, password: string) => {
+    setAccountBusy(true);
+    setAccountError(null);
+    try {
+      const next = await login(phone, password);
+      await saveSession(next);
+      applySession(next);
+      uploader.current.reset();
+      const status = await refreshStatus();
+      // Belum ada persetujuan: langsung tawarkan, karena tanpa itu tidak ada data yang dikirim.
+      setScreen(status && !status.consentGranted ? { name: 'consent' } : { name: 'home' });
+      await pushToEpicSehat();
+    } catch (error) {
+      setAccountError(errorText(error));
+    } finally {
+      setAccountBusy(false);
+    }
+  };
+
+  const agreeConsent = async () => {
+    const current = sessionRef.current;
+    if (!current) return;
+    setAccountBusy(true);
+    setAccountError(null);
+    try {
+      await grantConsent(current.accessToken);
+      await refreshStatus();
+      setScreen({ name: 'home' });
+      await pushToEpicSehat();
+    } catch (error) {
+      await handleApiError(error);
+      if (!sessionRef.current) setScreen({ name: 'home' });
+    } finally {
+      setAccountBusy(false);
+    }
+  };
+
+  const openAccountScreen = (name: 'login' | 'consent') => {
+    setAccountError(null);
+    setScreen(name === 'login' ? { name: 'login' } : { name: 'consent' });
   };
 
   const selectDay = async (offset: number) => {
@@ -274,8 +476,11 @@ export default function App() {
           const reading = parseBloodPressure(frame);
           if (reading?.status === 'value') {
             const estimate = { systolic: reading.systolic, diastolic: reading.diastolic, takenAt: new Date() };
-            setPressures((previous) => [estimate, ...previous]);
+            pressuresRef.current = [estimate, ...pressuresRef.current];
+            setPressures(pressuresRef.current);
             void stopMeasure();
+            // Perangkat tidak menyimpan riwayat tekanan darah, jadi langsung dikirim.
+            void pushToEpicSehat();
           } else if (reading?.status === 'error') {
             setMessage(`Perangkat menolak pengukuran (kode ${reading.errorCode}). Pastikan terpasang di pergelangan.`);
             void stopMeasure();
@@ -289,6 +494,7 @@ export default function App() {
           setLiveState(null);
         }
       });
+      deviceRef.current = { id: found.id, name: found.name };
       setDeviceName(found.name);
       setPhase('connected');
       // Setel jam perangkat lebih dulu dan tunggu balasannya, supaya data yang
@@ -351,8 +557,29 @@ export default function App() {
         </ScrollView>
       );
     }
+    if (screen.name === 'login') {
+      return <LoginScreen busy={accountBusy} error={accountError} onSubmit={submitLogin} onBack={goHome} />;
+    }
+    if (screen.name === 'consent') {
+      return <ConsentScreen busy={accountBusy} error={accountError} onAgree={agreeConsent} onBack={goHome} />;
+    }
     return (
       <Dashboard
+        account={
+          <AccountCard
+            ready={sessionReady}
+            session={session}
+            status={syncStatus}
+            uploading={uploading}
+            lastUploadedAt={lastUploadedAt}
+            error={accountError}
+            onLogin={() => openAccountScreen('login')}
+            onConsent={() => openAccountScreen('consent')}
+            onRetry={() => void refreshStatus()}
+            onUpload={() => void loadDays([0], true, false)}
+            onLogout={() => void signOut(null)}
+          />
+        }
         deviceName={deviceName}
         battery={battery}
         today={days[0] ?? null}

@@ -9,9 +9,11 @@ import {
   METRICS,
   STEP_GOAL,
   clock,
+  duration,
   longDate,
   pad,
   pointsOf,
+  sleepSummary,
   stepTotals,
   stressLevel,
   summarize,
@@ -44,6 +46,8 @@ export interface DashboardProps {
   onOpenMetric: (metric: MetricKey) => void;
   onOpenDiagnostics: () => void;
   onDisconnect: () => void;
+  /** Kartu akun EpicSehat, tampil tepat di bawah hero. */
+  account?: ReactNode;
 }
 
 function greeting(): string {
@@ -76,7 +80,13 @@ function cardContent(key: MetricKey, today: DaySnapshot | null, pressures: Press
     };
   }
   if (key === 'sleep') {
-    return { value: '--', unit: 'jam', subtitle: 'Menunggu verifikasi pembacaan data tidur' };
+    const sleep = sleepSummary(today);
+    if (!sleep) return { value: '--', unit: '', subtitle: 'Belum ada data tidur semalam' };
+    return {
+      value: duration(sleep.totalMinutes),
+      unit: '',
+      subtitle: `${clock(sleep.night.startMinute)} – ${clock(sleep.night.endMinute)} · tidur dalam ${duration(sleep.stages.deep)}`,
+    };
   }
 
   const summary = summarize(pointsOf(key, today));
@@ -98,7 +108,6 @@ function cardContent(key: MetricKey, today: DaySnapshot | null, pressures: Press
 const BADGES: Partial<Record<MetricKey, string>> = {
   stress: 'Referensi Non-Klinis',
   pressure: 'Referensi Non-Diagnosis',
-  sleep: 'Segera hadir',
 };
 
 export function Dashboard(props: DashboardProps) {
@@ -137,6 +146,8 @@ export function Dashboard(props: DashboardProps) {
         </Text>
         <Text style={styles.syncHint}>Tarik ke bawah untuk memperbarui</Text>
       </View>
+
+      {props.account}
 
       {HOME_ORDER.map((key) => {
         const metric = METRICS[key];
@@ -180,7 +191,7 @@ export function Dashboard(props: DashboardProps) {
             title={metric.title}
             badge={BADGES[key]}
             icon={metric.icon}
-            onPress={key === 'sleep' ? undefined : () => props.onOpenMetric(key)}
+            onPress={() => props.onOpenMetric(key)}
             footer={footer}
           >
             <BigValue value={content.value} unit={content.unit} tone={metric.tone} />
