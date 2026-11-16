@@ -272,7 +272,14 @@ export default function App() {
     phase === 'connected' && !!session && !!syncStatus?.consentGranted && syncStatus.syncEnabled;
   useEffect(() => {
     void (async () => {
-      await (backgroundSyncReady ? startBackgroundService() : stopBackgroundService());
+      try {
+        await (backgroundSyncReady ? startBackgroundService() : stopBackgroundService());
+      } catch (error) {
+        // Tidak boleh sampai tidak tertangani - gagal menyalakan layanan latar
+        // belakang bukan alasan aplikasi berhenti bekerja; sinkron selagi
+        // aplikasi terbuka (pushToEpicSehat) tetap berjalan seperti biasa.
+        setAccountError(`Sinkron latar belakang tidak bisa dinyalakan: ${errorText(error)}`);
+      }
       setBackgroundActive(isBackgroundServiceRunning());
     })();
   }, [backgroundSyncReady]);

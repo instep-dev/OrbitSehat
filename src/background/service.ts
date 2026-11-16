@@ -66,7 +66,13 @@ async function updateNotification(body: string): Promise<void> {
     android: {
       channelId: CHANNEL_ID,
       asForegroundService: true,
-      foregroundServiceTypes: [AndroidForegroundServiceType.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE],
+      // dataSync, bukan connectedDevice: mengirim data terjadwal ke server,
+      // bukan terus-menerus "memakai" perangkat terhubung. Android 14+
+      // mewajibkan jenis layanan di sini COCOK dengan yang dideklarasikan
+      // notifee di manifest-nya sendiri - connectedDevice sebelumnya
+      // kemungkinan tidak cocok dan membuat aplikasi crash saat layanan
+      // dimulai (ForegroundServiceTypeException), bukan ditolak dengan rapi.
+      foregroundServiceTypes: [AndroidForegroundServiceType.FOREGROUND_SERVICE_TYPE_DATA_SYNC],
       ongoing: true,
       pressAction: { id: 'default' },
     },
@@ -86,13 +92,29 @@ export function isBackgroundServiceRunning(): boolean {
  * izin notifikasi diminta dulu (Android 13+); bila ditolak, layanan tetap
  * dicoba dijalankan tapi mungkin tidak tampil notifikasinya pada beberapa
  * versi Android.
+ *
+ * Catatan Android 15+: layanan bertipe "dataSync" dibatasi sistem sekitar
+ * 6 jam akumulasi per 24 jam; setelahnya dihentikan paksa sampai dinyalakan
+ * ulang (lihat src/background/task.ts, yang menyalakannya kembali secara
+ * berkala walau aplikasi tidak dibuka).
+ *
+ * Melempar error bila gagal dimulai (mis. izin ditolak keras oleh OEM
+ * tertentu) - dibungkus try/catch di sini supaya kegagalan itu tidak
+ * meninggalkan state "running" yang salah, dan pemanggil (App.tsx) bisa
+ * menampilkannya sebagai pesan biasa alih-alih aplikasi tertutup paksa.
  */
 export async function startBackgroundService(): Promise<void> {
   if (Platform.OS !== 'android' || running) return;
-  await notifee.requestPermission().catch(() => undefined);
-  running = true;
-  await ensureChannel();
-  await updateNotification('Memantau perangkat Anda di latar belakang...');
+  try {
+    await notifee.requestPermission().catch(() => undefined);
+    await ensureChannel();
+    await updateNotification('Memantau perangkat Anda di latar belakang...');
+    running = true;
+  } catch (error) {
+    running = false;
+    await notifee.stopForegroundService().catch(() => undefined);
+    throw error;
+  }
 }
 
 /** Hentikan layanan latar belakang dan tutup notifikasinya. Aman dipanggil walau belum berjalan. */
