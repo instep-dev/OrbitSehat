@@ -15,7 +15,10 @@
       "permissions": [
         "android.permission.BLUETOOTH",
         "android.permission.BLUETOOTH_ADMIN",
-        "android.permission.BLUETOOTH_CONNECT"
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"
       ],
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
@@ -39,7 +42,8 @@
       ],
       "expo-dev-client",
       "expo-font",
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-background-task"
     ],
     "extra": {
       "eas": {

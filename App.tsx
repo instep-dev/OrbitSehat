@@ -2,7 +2,6 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  AppState,
   BackHandler,
   FlatList,
   Platform,
@@ -37,10 +36,13 @@ import {
 } from './src/protocol';
 import { ApiError, getStatus, grantConsent, login, uploadDay, type Session, type SyncStatus } from './src/api/client';
 import { clearSession, loadSession, saveSession } from './src/api/sessionStore';
+import { isBackgroundServiceRunning, startBackgroundService, stopBackgroundService } from './src/background/service';
+import { registerBackgroundSyncTask } from './src/background/task';
+import { saveDevice } from './src/storage/appState';
 import { buildSyncPayload, type SyncPayload } from './src/sync/payload';
 import { syncDay, type DaySnapshot } from './src/sync/syncDay';
 import { DayUploader } from './src/sync/uploader';
-import { AccountCard, ConsentScreen, LoginScreen } from './src/ui/Account';
+import { AccountCard, BatteryOptimizationNotice, ConsentScreen, LoginScreen } from './src/ui/Account';
 import { Button, Footer, Icon } from './src/ui/components';
 import { Dashboard, type LiveMeasurement, type PressureEstimate } from './src/ui/Dashboard';
 import { MetricDetail, WEEK_DAYS } from './src/ui/MetricDetail';
@@ -89,6 +91,7 @@ export default function App() {
   const [accountError, setAccountError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [lastUploadedAt, setLastUploadedAt] = useState<Date | null>(null);
+  const [backgroundActive, setBackgroundActive] = useState(false);
 
   const client = useRef<BandClient | null>(null);
   const sessionRef = useRef<Session | null>(null);
@@ -96,7 +99,6 @@ export default function App() {
   const deviceRef = useRef<{ id: string; name: string } | null>(null);
   const pressuresRef = useRef<PressureEstimate[]>([]);
   const uploadingRef = useRef(false);
-  const lastAutoSyncAt = useRef(0);
   const uploader = useRef(
     new DayUploader((payload) => {
       const current = sessionRef.current;
@@ -215,6 +217,7 @@ export default function App() {
     clearTimers();
     client.current = null;
     deviceRef.current = null;
+    void saveDevice(null);
     pressuresRef.current = [];
     daysRef.current = {};
     syncingRef.current = false;
@@ -252,36 +255,27 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Pengiriman otomatis sesuai jarak waktu yang diatur Super Admin EpicSehat.
-  // Timer JavaScript bisa tertunda saat aplikasi di latar belakang, jadi jadwal
-  // juga diperiksa ulang tiap kali aplikasi kembali ke depan.
-  const autoSyncActive = phase === 'connected' && !!session && !!syncStatus?.consentGranted && syncStatus.syncEnabled;
-  const intervalMinutes = syncStatus?.syncIntervalMinutes ?? 60;
+  // Daftarkan tugas cadangan sekali di awal (lihat src/background/task.ts).
   useEffect(() => {
-    if (!autoSyncActive) return;
-    const intervalMs = Math.max(1, intervalMinutes) * 60_000;
-    const runIfDue = () => {
-      if (Date.now() - lastAutoSyncAt.current < intervalMs) return;
-      if (syncingRef.current || liveRef.current) return; // dicoba lagi pada pemeriksaan berikutnya
-      lastAutoSyncAt.current = Date.now();
-      void (async () => {
-        await refreshStatus(); // ikut memperbarui jarak waktu bila Super Admin mengubahnya
-        // Hari ini dan kemarin, supaya data menjelang tengah malam ikut lengkap.
-        await loadDays([0, 1], true, false);
-      })();
-    };
-    if (lastAutoSyncAt.current === 0) lastAutoSyncAt.current = Date.now();
-    const timer = setInterval(runIfDue, 60_000);
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') runIfDue();
-    });
-    return () => {
-      clearInterval(timer);
-      subscription.remove();
-    };
-    // loadDays dan refreshStatus hanya membaca ref, jadi aman dipakai dari closure lama.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoSyncActive, intervalMinutes]);
+    void registerBackgroundSyncTask();
+  }, []);
+
+  /**
+   * Sinkron latar belakang yang sesungguhnya: layanan Android (notifee)
+   * berjalan terus - termasuk saat aplikasi di latar belakang atau layar
+   * mati - dan menyambung sendiri ke perangkat tersimpan sesuai jarak waktu
+   * dari Super Admin EpicSehat (src/background/sync.ts). Dinyalakan hanya
+   * selagi pasien sudah masuk, menyetujui, dan pengiriman tidak dinonaktifkan;
+   * dimatikan begitu salah satu syarat itu tidak lagi terpenuhi.
+   */
+  const backgroundSyncReady =
+    phase === 'connected' && !!session && !!syncStatus?.consentGranted && syncStatus.syncEnabled;
+  useEffect(() => {
+    void (async () => {
+      await (backgroundSyncReady ? startBackgroundService() : stopBackgroundService());
+      setBackgroundActive(isBackgroundServiceRunning());
+    })();
+  }, [backgroundSyncReady]);
 
   // Tombol kembali Android: dari detail/diagnostik kembali ke beranda, bukan menutup aplikasi.
   useEffect(() => {
@@ -495,6 +489,9 @@ export default function App() {
         }
       });
       deviceRef.current = { id: found.id, name: found.name };
+      // Dibaca layanan latar belakang (src/background/sync.ts) untuk menyambung
+      // ulang sendiri tanpa memindai, termasuk saat aplikasi ini tidak terbuka.
+      void saveDevice({ id: found.id, name: found.name });
       setDeviceName(found.name);
       setPhase('connected');
       // Setel jam perangkat lebih dulu dan tunggu balasannya, supaya data yang
@@ -566,19 +563,23 @@ export default function App() {
     return (
       <Dashboard
         account={
-          <AccountCard
-            ready={sessionReady}
-            session={session}
-            status={syncStatus}
-            uploading={uploading}
-            lastUploadedAt={lastUploadedAt}
-            error={accountError}
-            onLogin={() => openAccountScreen('login')}
-            onConsent={() => openAccountScreen('consent')}
-            onRetry={() => void refreshStatus()}
-            onUpload={() => void loadDays([0], true, false)}
-            onLogout={() => void signOut(null)}
-          />
+          <>
+            {backgroundActive ? <BatteryOptimizationNotice /> : null}
+            <AccountCard
+              ready={sessionReady}
+              session={session}
+              status={syncStatus}
+              uploading={uploading}
+              lastUploadedAt={lastUploadedAt}
+              backgroundActive={backgroundActive}
+              error={accountError}
+              onLogin={() => openAccountScreen('login')}
+              onConsent={() => openAccountScreen('consent')}
+              onRetry={() => void refreshStatus()}
+              onUpload={() => void loadDays([0], true, false)}
+              onLogout={() => void signOut(null)}
+            />
+          </>
         }
         deviceName={deviceName}
         battery={battery}

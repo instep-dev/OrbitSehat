@@ -31,6 +31,13 @@ type FrameListener = (frame: Frame, raw: Uint8Array) => void;
 // BleManager hanya boleh ada satu per aplikasi.
 const manager = new BleManager();
 
+// Perangkat hanya melayani satu koneksi BLE sekaligus, dan di aplikasi ini
+// bisa ada dua pemakai: layar yang sedang dibuka pengguna, dan layanan
+// sinkron latar belakang (src/background/service.ts) yang berjalan sendiri.
+// Tanpa penanda ini, keduanya bisa saling menimpa - yang paling berbahaya,
+// salah satu memanggil close() dan memutus koneksi milik yang lain.
+let activeConnectionId: string | null = null;
+
 export async function requestBluetoothPermissions(): Promise<boolean> {
   if (Platform.OS !== 'android') return true;
   const permissions =
@@ -76,9 +83,20 @@ export class BandClient {
   private constructor(readonly device: Device) {}
 
   static async connect(deviceId: string, onDisconnected: () => void): Promise<BandClient> {
-    const device = await manager.connectToDevice(deviceId, { requestMTU: 247 });
-    const client = new BandClient(device);
+    if (activeConnectionId === deviceId) {
+      throw new Error('Perangkat sedang dipakai proses sinkronisasi lain. Coba lagi sebentar.');
+    }
+    activeConnectionId = deviceId;
+    let client: BandClient;
     try {
+      const device = await manager.connectToDevice(deviceId, { requestMTU: 247 });
+      client = new BandClient(device);
+    } catch (error) {
+      activeConnectionId = null;
+      throw error;
+    }
+    try {
+      const device = client.device;
       await device.discoverAllServicesAndCharacteristics();
       const services = await device.services();
       if (!services.some((service) => service.uuid.toLowerCase() === UART_SERVICE)) {
@@ -188,6 +206,12 @@ export class BandClient {
     this.bcListeners.clear();
     for (const subscription of this.subscriptions) subscription.remove();
     this.subscriptions = [];
+    if (activeConnectionId === this.device.id) activeConnectionId = null;
     await manager.cancelDeviceConnection(this.device.id).catch(() => undefined);
   }
+}
+
+/** Dipakai layanan latar belakang untuk tidak menyerobot koneksi yang sedang dipakai layar lain. */
+export function isDeviceBusy(deviceId: string): boolean {
+  return activeConnectionId === deviceId;
 }

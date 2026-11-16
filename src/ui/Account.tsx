@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import notifee from '@notifee/react-native';
+import { useEffect, useState } from 'react';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { FORGOT_PASSWORD_URL, type Session, type SyncStatus } from '../api/client';
 import { Button, Card, Icon, Subtitle } from './components';
@@ -152,6 +153,47 @@ export function ConsentScreen(props: {
   );
 }
 
+/**
+ * Ajakan menonaktifkan optimisasi baterai untuk OrbitSehat, supaya layanan
+ * sinkron latar belakang tidak dihentikan paksa sistem (umum terjadi di
+ * Android buatan Xiaomi/Oppo/Vivo/Samsung dkk.). Hanya tampil di Android dan
+ * hanya ketika optimisasi memang masih aktif untuk aplikasi ini.
+ */
+export function BatteryOptimizationNotice() {
+  const [enabled, setEnabled] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    let cancelled = false;
+    void notifee
+      .isBatteryOptimizationEnabled()
+      .then((value) => {
+        if (!cancelled) setEnabled(value);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (!enabled) return null;
+  return (
+    <View style={styles.batteryNotice}>
+      <Icon name="battery-alert-variant-outline" size={20} color={tones.stress.ink} />
+      <View style={styles.batteryText}>
+        <Text style={styles.batteryTitle}>Sinkron latar belakang bisa terhenti</Text>
+        <Text style={styles.batteryBody}>
+          Nonaktifkan optimisasi baterai untuk OrbitSehat agar pengiriman data ke EpicSehat tetap berjalan saat
+          aplikasi tidak dibuka.
+        </Text>
+        <Pressable onPress={() => void notifee.openBatteryOptimizationSettings()} hitSlop={8}>
+          <Text style={styles.batteryAction}>Buka pengaturan baterai</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 export interface AccountCardProps {
   /** false selama sesi tersimpan masih dibaca saat aplikasi baru dibuka. */
   ready: boolean;
@@ -159,6 +201,8 @@ export interface AccountCardProps {
   status: SyncStatus | null;
   uploading: boolean;
   lastUploadedAt: Date | null;
+  /** Layanan latar belakang (notifee) sedang berjalan - lihat src/background/service.ts. */
+  backgroundActive: boolean;
   error: string | null;
   onLogin: () => void;
   onConsent: () => void;
@@ -266,8 +310,9 @@ export function AccountCard(props: AccountCardProps) {
         {props.lastUploadedAt ? `Terkirim terakhir ${timeOf(props.lastUploadedAt)}` : 'Belum ada data terkirim'}
       </Text>
       <Subtitle>
-        Dikirim otomatis setiap {props.status.syncIntervalMinutes} menit selama aplikasi terbuka dan perangkat
-        tersambung.
+        {props.backgroundActive
+          ? `Sinkron latar belakang aktif, setiap ${props.status.syncIntervalMinutes} menit - termasuk saat aplikasi tidak dibuka.`
+          : `Dikirim otomatis setiap ${props.status.syncIntervalMinutes} menit selama perangkat tersambung.`}
       </Subtitle>
       {error}
     </Card>
@@ -314,4 +359,15 @@ const styles = StyleSheet.create({
   cardError: { fontSize: 12, color: colors.danger, marginTop: 6, lineHeight: 17 },
   logout: { alignSelf: 'center', marginTop: 10, paddingVertical: 4 },
   logoutText: { fontSize: 12, color: colors.muted, textDecorationLine: 'underline' },
+  batteryNotice: {
+    flexDirection: 'row',
+    backgroundColor: tones.stress.track,
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 14,
+  },
+  batteryText: { flex: 1, marginLeft: 10 },
+  batteryTitle: { fontSize: 13, fontWeight: '700', color: tones.stress.ink },
+  batteryBody: { fontSize: 12, color: tones.stress.ink, lineHeight: 17, marginTop: 2 },
+  batteryAction: { fontSize: 13, fontWeight: '700', color: '#1c6dd0', marginTop: 8 },
 });
