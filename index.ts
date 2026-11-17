@@ -1,11 +1,9 @@
 import { registerRootComponent } from 'expo';
 
 // Harus diimpor sebelum registerRootComponent (dan tetap diimpor walau tidak
-// dipakai langsung di sini): keduanya mendaftarkan handler pada scope modul
-// (notifee.registerForegroundService, TaskManager.defineTask) yang harus ada
-// sejak aplikasi dimuat, termasuk saat dimuat ulang di latar belakang oleh OS
-// tanpa UI sama sekali.
-import './src/background/service';
+// dipakai langsung di sini): mendaftarkan TaskManager.defineTask pada scope
+// modul, yang harus ada sejak aplikasi dimuat, termasuk saat dimuat ulang di
+// latar belakang oleh OS tanpa UI sama sekali.
 import './src/background/task';
 
 import App from './App';

@@ -36,7 +36,6 @@ import {
 } from './src/protocol';
 import { ApiError, getStatus, grantConsent, login, uploadDay, type Session, type SyncStatus } from './src/api/client';
 import { clearSession, loadSession, saveSession } from './src/api/sessionStore';
-import { isBackgroundServiceRunning, startBackgroundService, stopBackgroundService } from './src/background/service';
 import { registerBackgroundSyncTask } from './src/background/task';
 import { saveDevice } from './src/storage/appState';
 import { buildSyncPayload, type SyncPayload } from './src/sync/payload';
@@ -91,7 +90,6 @@ export default function App() {
   const [accountError, setAccountError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [lastUploadedAt, setLastUploadedAt] = useState<Date | null>(null);
-  const [backgroundActive, setBackgroundActive] = useState(false);
 
   const client = useRef<BandClient | null>(null);
   const sessionRef = useRef<Session | null>(null);
@@ -261,28 +259,13 @@ export default function App() {
   }, []);
 
   /**
-   * Sinkron latar belakang yang sesungguhnya: layanan Android (notifee)
-   * berjalan terus - termasuk saat aplikasi di latar belakang atau layar
-   * mati - dan menyambung sendiri ke perangkat tersimpan sesuai jarak waktu
-   * dari Super Admin EpicSehat (src/background/sync.ts). Dinyalakan hanya
-   * selagi pasien sudah masuk, menyetujui, dan pengiriman tidak dinonaktifkan;
-   * dimatikan begitu salah satu syarat itu tidak lagi terpenuhi.
+   * Syarat sinkron latar belakang (src/background/task.ts) benar-benar
+   * berguna: pasien sudah masuk, menyetujui, dan pengiriman tidak
+   * dinonaktifkan. Hanya dipakai untuk menampilkan ajakan menonaktifkan
+   * optimisasi baterai pada kondisi itu - tugasnya sendiri didaftarkan
+   * sekali di atas dan berjalan terlepas dari ini, dijadwalkan OS.
    */
-  const backgroundSyncReady =
-    phase === 'connected' && !!session && !!syncStatus?.consentGranted && syncStatus.syncEnabled;
-  useEffect(() => {
-    void (async () => {
-      try {
-        await (backgroundSyncReady ? startBackgroundService() : stopBackgroundService());
-      } catch (error) {
-        // Tidak boleh sampai tidak tertangani - gagal menyalakan layanan latar
-        // belakang bukan alasan aplikasi berhenti bekerja; sinkron selagi
-        // aplikasi terbuka (pushToEpicSehat) tetap berjalan seperti biasa.
-        setAccountError(`Sinkron latar belakang tidak bisa dinyalakan: ${errorText(error)}`);
-      }
-      setBackgroundActive(isBackgroundServiceRunning());
-    })();
-  }, [backgroundSyncReady]);
+  const backgroundSyncMatters = !!session && !!syncStatus?.consentGranted && syncStatus.syncEnabled;
 
   // Tombol kembali Android: dari detail/diagnostik kembali ke beranda, bukan menutup aplikasi.
   useEffect(() => {
@@ -571,14 +554,13 @@ export default function App() {
       <Dashboard
         account={
           <>
-            {backgroundActive ? <BatteryOptimizationNotice /> : null}
+            {backgroundSyncMatters ? <BatteryOptimizationNotice /> : null}
             <AccountCard
               ready={sessionReady}
               session={session}
               status={syncStatus}
               uploading={uploading}
               lastUploadedAt={lastUploadedAt}
-              backgroundActive={backgroundActive}
               error={accountError}
               onLogin={() => openAccountScreen('login')}
               onConsent={() => openAccountScreen('consent')}

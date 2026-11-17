@@ -33,7 +33,7 @@ const manager = new BleManager();
 
 // Perangkat hanya melayani satu koneksi BLE sekaligus, dan di aplikasi ini
 // bisa ada dua pemakai: layar yang sedang dibuka pengguna, dan layanan
-// sinkron latar belakang (src/background/service.ts) yang berjalan sendiri.
+// sinkron latar belakang (src/background/task.ts) yang berjalan sendiri.
 // Tanpa penanda ini, keduanya bisa saling menimpa - yang paling berbahaya,
 // salah satu memanggil close() dan memutus koneksi milik yang lain.
 let activeConnectionId: string | null = null;

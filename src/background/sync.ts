@@ -31,7 +31,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promi
 
 /**
  * Satu kali percobaan sinkron tanpa UI - inilah yang benar-benar dijalankan
- * di latar belakang (lewat src/background/service.ts dan task.ts). Tidak
+ * di latar belakang (lewat src/background/task.ts). Tidak
  * bergantung pada state React sama sekali: sesi dari expo-secure-store,
  * perangkat dan jadwal dari AsyncStorage (src/storage/appState.ts).
  *

@@ -6,12 +6,19 @@ import { runBackgroundSyncOnce } from './sync';
 export const BACKGROUND_SYNC_TASK = 'orbitsehat-background-sync';
 
 /**
- * Jaring pengaman di luar layanan foreground (src/background/service.ts).
- * Dijadwalkan OS lewat WorkManager (Android) - berjalan walau proses
- * aplikasi sempat dihentikan sistem, hanya saja jadwalnya tidak presisi
- * (minimal ~15 menit, "longgar" menurut dokumentasi Expo). Dipakai sebagai
- * cadangan, bukan jalur utama: jalur utama adalah layanan foreground yang
- * jadwalnya mengikuti syncIntervalMinutes dari super-admin EpicSehat.
+ * Jalur utama sinkron latar belakang: dijadwalkan OS lewat WorkManager
+ * (Android) - berjalan walau aplikasi tidak dibuka sama sekali, termasuk
+ * setelah proses sempat dihentikan sistem. Jadwalnya tidak presisi (minimal
+ * ~15 menit, "longgar" menurut dokumentasi Expo - OS menunda demi hemat
+ * baterai), jadi tidak mengikuti syncIntervalMinutes persis kalau nilainya
+ * lebih kecil dari itu; dikirim tetap terjadi, hanya jaraknya lebih longgar.
+ *
+ * Sengaja TIDAK dibungkus layanan foreground (notifee) - sempat dicoba, dan
+ * di perangkat nyata selalu crash (foregroundServiceType yang diminta tidak
+ * cocok dengan yang dideklarasikan notifee di manifest). WorkManager sendiri
+ * sudah diberi jatah waktu latar belakang oleh Android untuk kerja seperti
+ * ini tanpa perlu jadi layanan foreground, jadi dilepas apa adanya - lebih
+ * sederhana dan tidak berisiko crash.
  *
  * Harus didefinisikan di scope modul (bukan di dalam komponen) dan modul
  * ini harus ter-import sejak aplikasi dimuat - lihat index.ts.

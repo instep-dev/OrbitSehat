@@ -181,10 +181,10 @@ export function BatteryOptimizationNotice() {
     <View style={styles.batteryNotice}>
       <Icon name="battery-alert-variant-outline" size={20} color={tones.stress.ink} />
       <View style={styles.batteryText}>
-        <Text style={styles.batteryTitle}>Sinkron latar belakang bisa terhenti</Text>
+        <Text style={styles.batteryTitle}>Sinkron latar belakang bisa jadi jarang</Text>
         <Text style={styles.batteryBody}>
-          Nonaktifkan optimisasi baterai untuk OrbitSehat agar pengiriman data ke EpicSehat tetap berjalan saat
-          aplikasi tidak dibuka.
+          Nonaktifkan optimisasi baterai untuk OrbitSehat agar sistem Android lebih sering mengizinkan pengiriman
+          data ke EpicSehat saat aplikasi tidak dibuka.
         </Text>
         <Pressable onPress={() => void notifee.openBatteryOptimizationSettings()} hitSlop={8}>
           <Text style={styles.batteryAction}>Buka pengaturan baterai</Text>
@@ -201,8 +201,6 @@ export interface AccountCardProps {
   status: SyncStatus | null;
   uploading: boolean;
   lastUploadedAt: Date | null;
-  /** Layanan latar belakang (notifee) sedang berjalan - lihat src/background/service.ts. */
-  backgroundActive: boolean;
   error: string | null;
   onLogin: () => void;
   onConsent: () => void;
@@ -310,9 +308,8 @@ export function AccountCard(props: AccountCardProps) {
         {props.lastUploadedAt ? `Terkirim terakhir ${timeOf(props.lastUploadedAt)}` : 'Belum ada data terkirim'}
       </Text>
       <Subtitle>
-        {props.backgroundActive
-          ? `Sinkron latar belakang aktif, setiap ${props.status.syncIntervalMinutes} menit - termasuk saat aplikasi tidak dibuka.`
-          : `Dikirim otomatis setiap ${props.status.syncIntervalMinutes} menit selama perangkat tersambung.`}
+        Dikirim otomatis selagi aplikasi terbuka, dan sesekali oleh sistem Android walau aplikasi tidak dibuka
+        (jadwalnya mengikuti baterai ponsel, kira-kira tiap {props.status.syncIntervalMinutes} menit).
       </Subtitle>
       {error}
     </Card>
