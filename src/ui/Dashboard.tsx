@@ -85,7 +85,7 @@ function cardContent(key: MetricKey, today: DaySnapshot | null, pressures: Press
     return {
       value: duration(sleep.totalMinutes),
       unit: '',
-      subtitle: `${clock(sleep.night.startMinute)} – ${clock(sleep.night.endMinute)} · tidur dalam ${duration(sleep.stages.deep)}`,
+      subtitle: `${clock(sleep.night.startMinute)} – ${clock(sleep.night.endMinute)}\nDeep Sleep ${duration(sleep.stages.deep)}`,
     };
   }
 

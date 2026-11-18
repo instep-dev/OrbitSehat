@@ -27,10 +27,10 @@ const snapshot = (sleep: DaySnapshot['sleep']): DaySnapshot => ({
 });
 
 describe('format waktu', () => {
-  it('duration menulis jam dan menit', () => {
-    expect(duration(249)).toBe('4 j 09 m');
-    expect(duration(45)).toBe('0 j 45 m');
-    expect(duration(600)).toBe('10 j 00 m');
+  it('duration menulis jam dan menit dirapatkan dengan angkanya', () => {
+    expect(duration(249)).toBe('4h 09m');
+    expect(duration(45)).toBe('0h 45m');
+    expect(duration(600)).toBe('10h 00m');
   });
 
   it('clock menulis jam:menit', () => {
@@ -43,7 +43,7 @@ describe('ringkasan tidur', () => {
   it('sama dengan angka QWatch Pro untuk malam yang direkam', () => {
     const sleep = sleepSummary(snapshot(recordedNight()))!;
     // "Total sleep time" QWatch Pro menghitung waktu terjaga juga.
-    expect(duration(sleep.totalMinutes)).toBe('4 j 09 m');
+    expect(duration(sleep.totalMinutes)).toBe('4h 09m');
     expect(sleep.stages).toEqual({ light: 184, deep: 45, rem: 18, awake: 2 });
     // Persentase QWatch Pro: dalam 18%, ringan 74%, dihitung terhadap total.
     expect(Math.round((sleep.stages.deep / sleep.totalMinutes) * 100)).toBe(18);

@@ -202,7 +202,7 @@ function DayContent(props: MetricDetailProps & { snapshot: DaySnapshot | null })
         <BigValue value={duration(totalMinutes)} unit="total tidur" tone={tone} />
         <Subtitle>
           {clock(night.startMinute)} – {clock(night.endMinute)}
-          {night.startMinute > night.endMinute ? ' (mulai malam sebelumnya)' : ''}
+          {night.startMinute > night.endMinute ? '\n(mulai malam sebelumnya)' : ''}
         </Subtitle>
         <StageTimeline
           segments={night.segments.map((segment, index) => ({

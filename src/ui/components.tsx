@@ -307,7 +307,7 @@ const styles = StyleSheet.create({
   bigRow: { flexDirection: 'row', alignItems: 'flex-end' },
   bigValue: { fontSize: 38, fontWeight: '800', lineHeight: 44 },
   bigUnit: { fontSize: 15, color: colors.muted, marginLeft: 6, marginBottom: 6 },
-  subtitle: { fontSize: 13, color: colors.muted, marginTop: 2 },
+  subtitle: { fontSize: 13, color: colors.muted, marginTop: 2, lineHeight: 18 },
   stats: { flexDirection: 'row', marginTop: 14 },
   stat: { flex: 1 },
   statValue: { fontSize: 16, fontWeight: '700', color: colors.ink },

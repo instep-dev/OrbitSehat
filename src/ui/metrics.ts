@@ -113,8 +113,8 @@ export function buckets(points: DayPoint[], bucketMinutes: number): (number | nu
 export const SLEEP_STAGE_ORDER: SleepStage[] = ['deep', 'light', 'rem', 'awake'];
 
 export const SLEEP_STAGE_LABEL: Record<SleepStage, string> = {
-  deep: 'Tidur dalam',
-  light: 'Tidur ringan',
+  deep: 'Deep Sleep',
+  light: 'Light Sleep',
   rem: 'REM',
   awake: 'Terjaga',
 };
@@ -143,9 +143,9 @@ export function sleepSummary(snapshot: DaySnapshot | null) {
   };
 }
 
-/** 249 menjadi "4 j 09 m". */
+/** 249 menjadi "4h 09m". */
 export function duration(minutes: number): string {
-  return `${Math.floor(minutes / 60)} j ${pad(minutes % 60)} m`;
+  return `${Math.floor(minutes / 60)}h ${pad(minutes % 60)}m`;
 }
 
 // Rentang umum skor stres pada perangkat sejenis; hanya label, bukan penilaian klinis.
