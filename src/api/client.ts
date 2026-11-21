@@ -1,4 +1,8 @@
+import { refreshSessionToken } from './sessionStore';
 import type { SyncPayload } from '../sync/payload';
+
+/** Header tempat EpicSehat mengembalikan token sesi yang diperpanjang - lihat PortalJwtGuard di EpicSehat. */
+const PORTAL_TOKEN_REFRESH_HEADER = 'X-Portal-Token';
 
 /**
  * Alamat backend EpicSehat. Bisa diganti saat build lewat EXPO_PUBLIC_API_URL
@@ -30,10 +34,19 @@ export interface Session {
   patientName: string;
 }
 
+/** Jarak antar pengiriman otomatis per tier metrik, diatur Super Admin EpicSehat. */
+export interface SyncIntervals {
+  /** HEART_RATE, STEPS. */
+  fastMinutes: number;
+  /** SPO2, HRV, STRESS_SCORE, BP_ESTIMATE. */
+  standardMinutes: number;
+  /** SLEEP_STAGE. */
+  dailyMinutes: number;
+}
+
 export interface SyncStatus {
   consentGranted: boolean;
-  /** Jarak antar pengiriman otomatis, diatur Super Admin EpicSehat. */
-  syncIntervalMinutes: number;
+  syncIntervals: SyncIntervals;
   syncEnabled: boolean;
   lastSyncedAt: string | null;
 }
@@ -69,6 +82,12 @@ async function request<T>(
   } finally {
     clearTimeout(timer);
   }
+
+  // Setiap request terautentikasi yang lolos guard EpicSehat membawa token
+  // sesi baru (sliding expiration), terlepas dari apakah request ini sendiri
+  // sukses - lihat refreshSessionToken().
+  const refreshedToken = response.headers.get(PORTAL_TOKEN_REFRESH_HEADER);
+  if (refreshedToken) void refreshSessionToken(refreshedToken);
 
   const data: unknown = await response.json().catch(() => null);
   if (!response.ok) {

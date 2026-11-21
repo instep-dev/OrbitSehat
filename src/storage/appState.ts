@@ -5,10 +5,21 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 // hanya ada selagi aplikasi terbuka. Token sesi tetap di expo-secure-store
 // (lihat src/api/sessionStore.ts).
 const DEVICE_KEY = 'orbitsehat_device';
-const LAST_SYNCED_KEY = 'orbitsehat_last_synced_at';
-const INTERVAL_KEY = 'orbitsehat_sync_interval_minutes';
 
-const DEFAULT_INTERVAL_MINUTES = 60;
+/** Tier metrik sinkron latar belakang - lihat SyncIntervals di api/client.ts. */
+export type SyncTier = 'fast' | 'standard' | 'daily';
+
+const LAST_SYNCED_KEYS: Record<SyncTier, string> = {
+  fast: 'orbitsehat_last_synced_fast',
+  standard: 'orbitsehat_last_synced_standard',
+  daily: 'orbitsehat_last_synced_daily',
+};
+const INTERVAL_KEYS: Record<SyncTier, string> = {
+  fast: 'orbitsehat_sync_interval_fast_minutes',
+  standard: 'orbitsehat_sync_interval_standard_minutes',
+  daily: 'orbitsehat_sync_interval_daily_minutes',
+};
+const DEFAULT_INTERVAL_MINUTES: Record<SyncTier, number> = { fast: 15, standard: 60, daily: 1440 };
 
 export interface StoredDevice {
   id: string;
@@ -37,13 +48,13 @@ export async function loadDevice(): Promise<StoredDevice | null> {
   }
 }
 
-export async function saveLastSyncedAt(date: Date): Promise<void> {
-  await AsyncStorage.setItem(LAST_SYNCED_KEY, String(date.getTime()));
+export async function saveLastSyncedAt(tier: SyncTier, date: Date): Promise<void> {
+  await AsyncStorage.setItem(LAST_SYNCED_KEYS[tier], String(date.getTime()));
 }
 
-export async function loadLastSyncedAt(): Promise<Date | null> {
+export async function loadLastSyncedAt(tier: SyncTier): Promise<Date | null> {
   try {
-    const raw = await AsyncStorage.getItem(LAST_SYNCED_KEY);
+    const raw = await AsyncStorage.getItem(LAST_SYNCED_KEYS[tier]);
     if (!raw) return null;
     const ms = Number(raw);
     return Number.isFinite(ms) ? new Date(ms) : null;
@@ -52,17 +63,17 @@ export async function loadLastSyncedAt(): Promise<Date | null> {
   }
 }
 
-/** Jarak sinkron terakhir diketahui dari EpicSehat; dipakai layanan latar belakang sampai status berikutnya dibaca ulang. */
-export async function saveSyncIntervalMinutes(minutes: number): Promise<void> {
-  await AsyncStorage.setItem(INTERVAL_KEY, String(minutes));
+/** Jarak sinkron terakhir diketahui dari EpicSehat per tier; dipakai layanan latar belakang sampai status berikutnya dibaca ulang. */
+export async function saveSyncIntervalMinutes(tier: SyncTier, minutes: number): Promise<void> {
+  await AsyncStorage.setItem(INTERVAL_KEYS[tier], String(minutes));
 }
 
-export async function loadSyncIntervalMinutes(): Promise<number> {
+export async function loadSyncIntervalMinutes(tier: SyncTier): Promise<number> {
   try {
-    const raw = await AsyncStorage.getItem(INTERVAL_KEY);
+    const raw = await AsyncStorage.getItem(INTERVAL_KEYS[tier]);
     const minutes = Number(raw);
-    return Number.isFinite(minutes) && minutes > 0 ? minutes : DEFAULT_INTERVAL_MINUTES;
+    return Number.isFinite(minutes) && minutes > 0 ? minutes : DEFAULT_INTERVAL_MINUTES[tier];
   } catch {
-    return DEFAULT_INTERVAL_MINUTES;
+    return DEFAULT_INTERVAL_MINUTES[tier];
   }
 }

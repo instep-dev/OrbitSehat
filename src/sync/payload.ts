@@ -30,31 +30,61 @@ const within = (value: number, min: number, max: number) => Number.isInteger(val
 const validMinute = (minute: number) => within(minute, 0, 1439);
 
 /**
+ * Tier mana yang disertakan dalam payload - lihat SyncIntervals di
+ * api/client.ts. Band mengirim data satu hari penuh sekaligus per koneksi
+ * (tidak bisa "ambil detak jantung saja"), jadi ini tidak mengurangi
+ * seberapa sering tersambung - yang diatur di sini adalah field mana yang
+ * ikut dikirim pada putaran tertentu. Server (OrbitSehatIngestionService)
+ * membiarkan data lama suatu metrik tidak tersentuh bila field-nya kosong,
+ * jadi tier yang belum jatuh waktunya aman untuk dikosongkan.
+ */
+export interface SyncTierFlags {
+  /** HEART_RATE, STEPS, dan ringkasan harian langkah. */
+  fast: boolean;
+  /** SPO2, HRV, STRESS_SCORE, BP_ESTIMATE. */
+  standard: boolean;
+  /** SLEEP_STAGE. */
+  daily: boolean;
+}
+
+const ALL_TIERS: SyncTierFlags = { fast: true, standard: true, daily: true };
+
+/**
  * Susun data satu hari untuk dikirim ke EpicSehat. Server menolak seluruh hari
  * bila ada satu nilai di luar batasnya, jadi titik yang jelas rusak (mis. detak
  * jantung 0) dibuang di sini supaya sisanya tetap terkirim. Batasnya sama
  * dengan orbitsehat-sync.schema.ts di EpicSehat.
  *
- * Mengembalikan null bila hari itu tidak punya data sama sekali.
+ * `tiers` menentukan field mana yang disertakan (default: semua - dipakai
+ * saat aplikasi terbuka, selalu kirim data terbaru). Sinkron latar belakang
+ * (src/background/sync.ts) memakai ini untuk hanya mengirim field yang
+ * tier-nya sudah jatuh waktu.
+ *
+ * Mengembalikan null bila hari itu tidak punya data sama sekali (setelah
+ * tier diterapkan).
  */
 export function buildSyncPayload(
   snapshot: DaySnapshot,
   device: { id: string; name: string },
   pressures: PressureReading[],
   utcOffsetMinutes: number,
+  tiers: SyncTierFlags = ALL_TIERS,
 ): SyncPayload | null {
   const points = (list: { minuteOfDay: number; value: number }[], min: number, max: number) =>
     list
       .filter((p) => validMinute(p.minuteOfDay) && within(p.value, min, max))
       .map((p) => ({ minuteOfDay: p.minuteOfDay, value: p.value }));
 
-  const steps = snapshot.steps
-    .filter((s) => validMinute(s.minuteOfDay) && within(s.steps, 0, 50_000) && within(s.distanceM, 0, 100_000))
-    .filter((s) => s.caloriesKcal >= 0 && s.caloriesKcal <= 5_000)
-    .slice(0, 96)
-    .map((s) => ({ minuteOfDay: s.minuteOfDay, steps: s.steps, distanceM: s.distanceM, caloriesKcal: s.caloriesKcal }));
+  const steps = tiers.fast
+    ? snapshot.steps
+        .filter((s) => validMinute(s.minuteOfDay) && within(s.steps, 0, 50_000) && within(s.distanceM, 0, 100_000))
+        .filter((s) => s.caloriesKcal >= 0 && s.caloriesKcal <= 5_000)
+        .slice(0, 96)
+        .map((s) => ({ minuteOfDay: s.minuteOfDay, steps: s.steps, distanceM: s.distanceM, caloriesKcal: s.caloriesKcal }))
+    : [];
 
   const summary =
+    tiers.fast &&
     snapshot.summary &&
     within(snapshot.summary.steps, 0, 200_000) &&
     within(snapshot.summary.distanceM, 0, 300_000) &&
@@ -67,24 +97,28 @@ export function buildSyncPayload(
         }
       : undefined;
 
-  const spo2 = snapshot.spo2
-    .filter((s) => within(s.hour, 0, 23) && within(s.min, 50, 100) && within(s.max, 50, 100))
-    .slice(0, 24)
-    .map((s) => ({ hour: s.hour, min: s.min, max: s.max }));
+  const spo2 = tiers.standard
+    ? snapshot.spo2
+        .filter((s) => within(s.hour, 0, 23) && within(s.min, 50, 100) && within(s.max, 50, 100))
+        .slice(0, 24)
+        .map((s) => ({ hour: s.hour, min: s.min, max: s.max }))
+    : [];
 
-  const bloodPressureEstimates = pressures
-    .filter((p) => localDate(p.takenAt) === snapshot.date)
-    .filter((p) => within(p.systolic, 50, 260) && within(p.diastolic, 30, 200))
-    .map((p) => ({
-      minuteOfDay: p.takenAt.getHours() * 60 + p.takenAt.getMinutes(),
-      systolic: p.systolic,
-      diastolic: p.diastolic,
-    }))
-    .sort((a, b) => a.minuteOfDay - b.minuteOfDay)
-    .slice(0, 288);
+  const bloodPressureEstimates = tiers.standard
+    ? pressures
+        .filter((p) => localDate(p.takenAt) === snapshot.date)
+        .filter((p) => within(p.systolic, 50, 260) && within(p.diastolic, 30, 200))
+        .map((p) => ({
+          minuteOfDay: p.takenAt.getHours() * 60 + p.takenAt.getMinutes(),
+          systolic: p.systolic,
+          diastolic: p.diastolic,
+        }))
+        .sort((a, b) => a.minuteOfDay - b.minuteOfDay)
+        .slice(0, 288)
+    : [];
 
   let sleep: SyncPayload['sleep'];
-  const night = snapshot.sleep;
+  const night = tiers.daily ? snapshot.sleep : null;
   if (night && validMinute(night.startMinute) && validMinute(night.endMinute)) {
     const segments = night.segments
       .filter((s) => within(s.minutes, 1, 1440))
@@ -101,10 +135,10 @@ export function buildSyncPayload(
     device: { id: device.id.slice(0, 64), ...(device.name ? { name: device.name.slice(0, 64) } : {}) },
     ...(summary ? { summary } : {}),
     steps,
-    heartRate: points(snapshot.heartRate, 20, 250).slice(0, 1440),
+    heartRate: tiers.fast ? points(snapshot.heartRate, 20, 250).slice(0, 1440) : [],
     spo2,
-    hrv: points(snapshot.hrv, 1, 300).slice(0, 288),
-    stress: points(snapshot.stress, 1, 100).slice(0, 288),
+    hrv: tiers.standard ? points(snapshot.hrv, 1, 300).slice(0, 288) : [],
+    stress: tiers.standard ? points(snapshot.stress, 1, 100).slice(0, 288) : [],
     bloodPressureEstimates,
     ...(sleep ? { sleep } : {}),
   };

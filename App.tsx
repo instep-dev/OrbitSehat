@@ -37,7 +37,7 @@ import {
 import { ApiError, getStatus, grantConsent, login, uploadDay, type Session, type SyncStatus } from './src/api/client';
 import { clearSession, loadSession, saveSession } from './src/api/sessionStore';
 import { registerBackgroundSyncTask } from './src/background/task';
-import { saveDevice } from './src/storage/appState';
+import { loadDevice, saveDevice } from './src/storage/appState';
 import { buildSyncPayload, type SyncPayload } from './src/sync/payload';
 import { syncDay, type DaySnapshot } from './src/sync/syncDay';
 import { DayUploader } from './src/sync/uploader';
@@ -256,6 +256,22 @@ export default function App() {
   // Daftarkan tugas cadangan sekali di awal (lihat src/background/task.ts).
   useEffect(() => {
     void registerBackgroundSyncTask();
+  }, []);
+
+  // Saat aplikasi dibuka: coba sambung otomatis ke perangkat yang terakhir
+  // dipakai, supaya pengguna tidak perlu memindai & memilih lagi setiap kali.
+  // Android/iOS selalu memutus koneksi BLE begitu proses aplikasi dihentikan,
+  // jadi ini bukan memulihkan koneksi lama, melainkan menyambung baru secara diam-diam.
+  useEffect(() => {
+    void (async () => {
+      const stored = await loadDevice();
+      if (!stored) return;
+      if (!(await requestBluetoothPermissions())) return;
+      if (!(await isBluetoothOn())) return;
+      await connect({ id: stored.id, name: stored.name, rssi: null, likelyBand: true });
+    })();
+    // Hanya sekali saat aplikasi dibuka.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   /**

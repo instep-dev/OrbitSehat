@@ -40,7 +40,12 @@ vi.mock('../storage/appState', () => ({
 const { runBackgroundSyncOnce } = await import('./sync');
 
 const session = { accessToken: 'tok', patientName: 'Budi' };
-const status = { consentGranted: true, syncIntervalMinutes: 60, syncEnabled: true, lastSyncedAt: null };
+const status = {
+  consentGranted: true,
+  syncIntervals: { fastMinutes: 15, standardMinutes: 60, dailyMinutes: 1440 },
+  syncEnabled: true,
+  lastSyncedAt: null,
+};
 const device = { id: '31:30:46:31:EF:04', name: 'Perangkat uji' };
 const emptySnapshot = (date: string) => ({
   date,
@@ -59,6 +64,7 @@ describe('runBackgroundSyncOnce', () => {
     loadSession.mockResolvedValue(session);
     getStatus.mockResolvedValue(status);
     loadDevice.mockResolvedValue(device);
+    // Belum pernah tersambung -> setiap tier langsung dianggap jatuh waktu.
     loadLastSyncedAt.mockResolvedValue(null);
     connect.mockResolvedValue({ close });
     close.mockResolvedValue(undefined);
@@ -89,8 +95,9 @@ describe('runBackgroundSyncOnce', () => {
     expect(await runBackgroundSyncOnce()).toEqual({ kind: 'skipped', reason: 'disabled' });
   });
 
-  it('dilewati bila belum waktunya sesuai syncIntervalMinutes', async () => {
-    loadLastSyncedAt.mockResolvedValue(new Date(Date.now() - 10 * 60_000));
+  it('dilewati bila belum ada tier yang jatuh waktu', async () => {
+    // Semua tier baru saja tersinkron -> belum ada yang jatuh waktu.
+    loadLastSyncedAt.mockResolvedValue(new Date());
     expect(await runBackgroundSyncOnce()).toEqual({ kind: 'skipped', reason: 'not-due' });
     expect(connect).not.toHaveBeenCalled();
   });
@@ -117,8 +124,36 @@ describe('runBackgroundSyncOnce', () => {
     expect(outcome).toEqual({ kind: 'ok', samplesSaved: 1 });
     expect(connect).toHaveBeenCalledWith(device.id, expect.any(Function));
     expect(close).toHaveBeenCalled();
-    expect(saveLastSyncedAt).toHaveBeenCalled();
-    expect(saveSyncIntervalMinutes).toHaveBeenCalledWith(60);
+    // Status tier disimpan lokal untuk layanan latar belakang berikutnya.
+    expect(saveSyncIntervalMinutes).toHaveBeenCalledWith('fast', 15);
+    expect(saveSyncIntervalMinutes).toHaveBeenCalledWith('standard', 60);
+    expect(saveSyncIntervalMinutes).toHaveBeenCalledWith('daily', 1440);
+    // Semua tier jatuh waktu (belum pernah tersambung) -> ketiganya dicatat.
+    expect(saveLastSyncedAt).toHaveBeenCalledWith('fast', expect.any(Date));
+    expect(saveLastSyncedAt).toHaveBeenCalledWith('standard', expect.any(Date));
+    expect(saveLastSyncedAt).toHaveBeenCalledWith('daily', expect.any(Date));
+  });
+
+  it('tier yang belum jatuh waktu dikosongkan dari payload dan tidak dicatat ulang', async () => {
+    // Tier cepat belum pernah tersambung (jatuh waktu); standar & harian baru saja tersinkron.
+    loadLastSyncedAt.mockImplementation((tier: string) => Promise.resolve(tier === 'fast' ? null : new Date()));
+    syncDay.mockResolvedValue({
+      ...emptySnapshot('2026-11-16'),
+      heartRate: [{ minuteOfDay: 600, value: 72 }],
+      sleep: { startMinute: 60, endMinute: 300, segments: [{ stage: 'deep', minutes: 120 }] },
+    });
+    uploadDay.mockResolvedValue({ date: '2026-11-16', samplesSaved: 1, dailySummaries: [] });
+
+    const outcome = await runBackgroundSyncOnce();
+    expect(outcome).toEqual({ kind: 'ok', samplesSaved: 1 });
+    expect(uploadDay).toHaveBeenCalledWith(
+      session.accessToken,
+      expect.objectContaining({ heartRate: [{ minuteOfDay: 600, value: 72 }] }),
+    );
+    expect(uploadDay.mock.calls[0][1]).not.toHaveProperty('sleep');
+    expect(saveLastSyncedAt).toHaveBeenCalledWith('fast', expect.any(Date));
+    expect(saveLastSyncedAt).not.toHaveBeenCalledWith('standard', expect.any(Date));
+    expect(saveLastSyncedAt).not.toHaveBeenCalledWith('daily', expect.any(Date));
   });
 
   it('hari tanpa data sama sekali tidak diunggah, tapi tetap dianggap berhasil', async () => {

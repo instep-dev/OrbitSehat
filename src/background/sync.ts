@@ -1,9 +1,16 @@
-import { ApiError, getStatus, uploadDay } from '../api/client';
+import { ApiError, getStatus, uploadDay, type SyncIntervals } from '../api/client';
 import { clearSession, loadSession } from '../api/sessionStore';
 import { BandClient, isDeviceBusy } from '../ble/BandClient';
-import { buildSyncPayload } from '../sync/payload';
+import { buildSyncPayload, type SyncTierFlags } from '../sync/payload';
 import { syncDay } from '../sync/syncDay';
-import { loadDevice, loadLastSyncedAt, saveLastSyncedAt, saveSyncIntervalMinutes } from '../storage/appState';
+import { loadDevice, loadLastSyncedAt, saveLastSyncedAt, saveSyncIntervalMinutes, type SyncTier } from '../storage/appState';
+
+const TIERS: SyncTier[] = ['fast', 'standard', 'daily'];
+const INTERVAL_FIELD: Record<SyncTier, keyof SyncIntervals> = {
+  fast: 'fastMinutes',
+  standard: 'standardMinutes',
+  daily: 'dailyMinutes',
+};
 
 export type BackgroundSyncOutcome =
   | { kind: 'skipped'; reason: 'no-session' | 'no-device' | 'disabled' | 'not-due' | 'device-busy' }
@@ -52,14 +59,23 @@ export async function runBackgroundSyncOnce(force = false): Promise<BackgroundSy
     }
     return { kind: 'error', message: errorText(error) };
   }
-  await saveSyncIntervalMinutes(status.syncIntervalMinutes);
+  await Promise.all(TIERS.map((tier) => saveSyncIntervalMinutes(tier, status.syncIntervals[INTERVAL_FIELD[tier]])));
   if (!status.consentGranted || !status.syncEnabled) return { kind: 'skipped', reason: 'disabled' };
 
+  // Tiap tier punya jadwalnya sendiri; terhubung ke band bila SALAH SATU
+  // sudah jatuh waktu (mis. tier cepat tiap 15 menit otomatis juga
+  // "menumpang" bawa data tier lain bila sudah waktunya). Tier yang belum
+  // jatuh waktu dikosongkan di payload - lihat SyncTierFlags.
+  const dueTiers: SyncTierFlags = { fast: force, standard: force, daily: force };
   if (!force) {
-    const lastSyncedAt = await loadLastSyncedAt();
-    const dueAt = (lastSyncedAt?.getTime() ?? 0) + status.syncIntervalMinutes * 60_000;
-    if (Date.now() < dueAt) return { kind: 'skipped', reason: 'not-due' };
+    const now = Date.now();
+    for (const tier of TIERS) {
+      const lastSyncedAt = await loadLastSyncedAt(tier);
+      const dueAt = (lastSyncedAt?.getTime() ?? 0) + status.syncIntervals[INTERVAL_FIELD[tier]] * 60_000;
+      dueTiers[tier] = now >= dueAt;
+    }
   }
+  if (!dueTiers.fast && !dueTiers.standard && !dueTiers.daily) return { kind: 'skipped', reason: 'not-due' };
 
   const device = await loadDevice();
   if (!device) return { kind: 'skipped', reason: 'no-device' };
@@ -84,13 +100,14 @@ export async function runBackgroundSyncOnce(force = false): Promise<BackgroundSy
     let samplesSaved = 0;
     for (const offset of offsets) {
       const snapshot = await syncDay(client, offset);
-      const payload = buildSyncPayload(snapshot, device, [], utcOffsetMinutes);
+      const payload = buildSyncPayload(snapshot, device, [], utcOffsetMinutes, dueTiers);
       if (payload) {
         const result = await uploadDay(session.accessToken, payload);
         samplesSaved += result.samplesSaved;
       }
     }
-    await saveLastSyncedAt(new Date());
+    const now = new Date();
+    await Promise.all(TIERS.filter((tier) => dueTiers[tier]).map((tier) => saveLastSyncedAt(tier, now)));
     return { kind: 'ok', samplesSaved };
   } catch (error) {
     return { kind: 'error', message: errorText(error) };

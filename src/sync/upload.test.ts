@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
+// client.ts memanggil refreshSessionToken() saat sesi diperpanjang; sessionStore.ts
+// sungguhan memuat expo-secure-store, yang tidak bisa dimuat di lingkungan test (node).
+const refreshSessionToken = vi.fn();
+vi.mock('../api/sessionStore', () => ({ refreshSessionToken: (...args: unknown[]) => refreshSessionToken(...args) }));
+
 import { ApiError, getStatus, login, uploadDay } from '../api/client';
 import { buildSyncPayload, type SyncPayload } from './payload';
 import type { DaySnapshot } from './syncDay';
@@ -162,5 +167,20 @@ describe('klien API EpicSehat', () => {
     }) as unknown as typeof fetch;
     const payload = buildSyncPayload(snapshot(), device, [], 420)!;
     await expect(uploadDay('tok', payload, fetchImpl)).rejects.toMatchObject({ status: 0 });
+  });
+
+  it('menyimpan token sesi baru ketika server mengembalikan header X-Portal-Token', async () => {
+    const statusBody = { consentGranted: true, syncIntervals: { fastMinutes: 15, standardMinutes: 60, dailyMinutes: 1440 }, syncEnabled: true, lastSyncedAt: null };
+    const fetchImpl = vi.fn(
+      async () => new Response(JSON.stringify(statusBody), { status: 200, headers: { 'X-Portal-Token': 'token-baru' } }),
+    ) as unknown as typeof fetch;
+    await getStatus('tok-lama', fetchImpl);
+    expect(refreshSessionToken).toHaveBeenCalledWith('token-baru');
+  });
+
+  it('tidak memanggil refreshSessionToken bila server tidak mengirim header itu', async () => {
+    const fetchImpl = respond(200, { consentGranted: true, syncIntervals: { fastMinutes: 15, standardMinutes: 60, dailyMinutes: 1440 }, syncEnabled: true, lastSyncedAt: null });
+    await getStatus('tok', fetchImpl);
+    expect(refreshSessionToken).not.toHaveBeenCalled();
   });
 });

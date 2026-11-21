@@ -26,8 +26,13 @@ export const BACKGROUND_SYNC_TASK = 'orbitsehat-background-sync';
 TaskManager.defineTask(BACKGROUND_SYNC_TASK, async () => {
   try {
     const outcome = await runBackgroundSyncOnce();
+    // Dicatat ke logcat (tag ReactNativeJS) - sinkron latar belakang tidak
+    // punya UI untuk ditampilkan, jadi ini satu-satunya cara memeriksa
+    // kenapa suatu putaran berhasil, dilewati, atau gagal.
+    console.log('[orbitsehat-background-sync]', JSON.stringify(outcome));
     return outcome.kind === 'error' ? BackgroundTask.BackgroundTaskResult.Failed : BackgroundTask.BackgroundTaskResult.Success;
-  } catch {
+  } catch (error) {
+    console.log('[orbitsehat-background-sync] threw', error instanceof Error ? error.message : String(error));
     return BackgroundTask.BackgroundTaskResult.Failed;
   }
 });

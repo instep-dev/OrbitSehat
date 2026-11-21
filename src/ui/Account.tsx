@@ -309,7 +309,8 @@ export function AccountCard(props: AccountCardProps) {
       </Text>
       <Subtitle>
         Dikirim otomatis selagi aplikasi terbuka, dan sesekali oleh sistem Android walau aplikasi tidak dibuka
-        (jadwalnya mengikuti baterai ponsel, kira-kira tiap {props.status.syncIntervalMinutes} menit).
+        (jadwalnya mengikuti baterai ponsel, kira-kira tiap {props.status.syncIntervals.fastMinutes} menit untuk
+        detak jantung & langkah, lebih jarang untuk data lain).
       </Subtitle>
       {error}
     </Card>
