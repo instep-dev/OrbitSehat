@@ -1,7 +1,7 @@
 import type MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type { ComponentProps } from 'react';
 
-import { sleepStageMinutes, type DayPoint, type SleepStage } from '../protocol';
+import { sleepStageMinutes, type DayPoint, type SleepStage } from '../domain/DaySnapshot';
 import type { DaySnapshot } from '../sync/syncDay';
 import { tones, type Tone } from './theme';
 

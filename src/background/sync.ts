@@ -1,6 +1,8 @@
 import { ApiError, getStatus, uploadDay, type SyncIntervals } from '../api/client';
 import { clearSession, loadSession } from '../api/sessionStore';
-import { BandClient, isDeviceBusy } from '../ble/BandClient';
+import { getAdapter } from '../bands/registry';
+import type { BandSession } from '../bands/types';
+import { isDeviceBusy } from '../ble/core';
 import { buildSyncPayload, type SyncTierFlags } from '../sync/payload';
 import { syncDay } from '../sync/syncDay';
 import { loadDevice, loadLastSyncedAt, saveLastSyncedAt, saveSyncIntervalMinutes, type SyncTier } from '../storage/appState';
@@ -84,10 +86,11 @@ export async function runBackgroundSyncOnce(force = false): Promise<BackgroundSy
   // cukup coba lagi pada putaran berikutnya.
   if (isDeviceBusy(device.id)) return { kind: 'skipped', reason: 'device-busy' };
 
-  let client: BandClient | null = null;
+  let bandSession: BandSession | null = null;
   try {
-    client = await withTimeout(
-      BandClient.connect(device.id, () => undefined),
+    const adapter = getAdapter(device.bandType);
+    bandSession = await withTimeout(
+      adapter.connect(device.id, () => undefined),
       CONNECT_TIMEOUT_MS,
       'Perangkat tidak merespons dalam waktu yang wajar.',
     );
@@ -99,7 +102,7 @@ export async function runBackgroundSyncOnce(force = false): Promise<BackgroundSy
 
     let samplesSaved = 0;
     for (const offset of offsets) {
-      const snapshot = await syncDay(client, offset);
+      const snapshot = await syncDay(bandSession, offset);
       const payload = buildSyncPayload(snapshot, device, [], utcOffsetMinutes, dueTiers);
       if (payload) {
         const result = await uploadDay(session.accessToken, payload);
@@ -112,6 +115,6 @@ export async function runBackgroundSyncOnce(force = false): Promise<BackgroundSy
   } catch (error) {
     return { kind: 'error', message: errorText(error) };
   } finally {
-    await client?.close().catch(() => undefined);
+    await bandSession?.close().catch(() => undefined);
   }
 }

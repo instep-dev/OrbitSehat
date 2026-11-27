@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import type { Battery } from '../protocol';
+import type { Battery } from '../domain/Battery';
 import type { DaySnapshot } from '../sync/syncDay';
 import { BigValue, Button, Card, Footer, Subtitle } from './components';
 import {
@@ -21,7 +21,7 @@ import {
 } from './metrics';
 import { colors, heroGradient, tones } from './theme';
 
-export type LiveMeasurement = 'heart' | 'pressure' | null;
+export type LiveMeasurement = 'heart' | 'pressure' | 'hrv' | 'spo2' | 'stress' | null;
 
 export interface PressureEstimate {
   systolic: number;
@@ -40,7 +40,11 @@ export interface DashboardProps {
   pressures: PressureEstimate[];
   live: LiveMeasurement;
   liveBpm: number | null;
-  onMeasure: (kind: 'heart' | 'pressure') => void;
+  /** Hasil pengukuran manual HRV/SpO2/stres yang sedang berjalan (lihat Fit Band Type-A) - null berarti belum ada hasil. */
+  liveValue: number | null;
+  /** Metrik yang punya tombol "Ukur sekarang" - berbeda per jenis band, lihat perhitungannya di App.tsx. */
+  measurableMetrics: MetricKey[];
+  onMeasure: (kind: Exclude<LiveMeasurement, null>) => void;
   onStopMeasure: () => void;
   onRefresh: () => void;
   onOpenMetric: (metric: MetricKey) => void;
@@ -160,11 +164,17 @@ export function Dashboard(props: DashboardProps) {
           };
         } else if (key === 'pressure' && props.live === 'pressure') {
           content = { ...content, subtitle: 'Mengukur... duduk tenang, tangan diam setinggi dada.' };
+        } else if ((key === 'hrv' || key === 'spo2' || key === 'stress') && props.live === key) {
+          content = {
+            value: props.liveValue === null ? '--' : String(props.liveValue),
+            unit: `${METRICS[key].unit} sekarang`.trim(),
+            subtitle: props.liveValue === null ? 'Mengukur, tahan tangan diam...' : 'Sedang mengukur',
+          };
         }
 
         // Tombol ukur langsung di kartu, supaya tidak perlu membuka halaman detail.
         let footer: ReactNode = null;
-        if (key === 'heart' || key === 'pressure') {
+        if (props.measurableMetrics.includes(key)) {
           footer =
             props.live === key ? (
               <Button
@@ -175,9 +185,9 @@ export function Dashboard(props: DashboardProps) {
               />
             ) : (
               <Button
-                label={key === 'heart' ? 'Ukur sekarang' : 'Ukur perkiraan'}
+                label={key === 'pressure' ? 'Ukur perkiraan' : 'Ukur sekarang'}
                 icon={metric.icon}
-                onPress={() => props.onMeasure(key)}
+                onPress={() => props.onMeasure(key as Exclude<LiveMeasurement, null>)}
                 tone={metric.tone}
                 disabled={props.syncing || props.live !== null}
               />

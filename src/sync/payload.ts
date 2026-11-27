@@ -1,4 +1,4 @@
-import type { SleepStage } from '../protocol';
+import type { SleepStage } from '../domain/DaySnapshot';
 import type { DaySnapshot } from './syncDay';
 
 /** Perkiraan tekanan darah yang diukur dari aplikasi (perangkat tidak menyimpan riwayatnya). */

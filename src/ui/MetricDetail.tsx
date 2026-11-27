@@ -52,11 +52,12 @@ export interface MetricDetailProps {
   weekProgress: string | null;
   live: LiveMeasurement;
   liveBpm: number | null;
+  liveValue: number | null;
   pressures: PressureEstimate[];
   onBack: () => void;
   onSelectDay: (dayOffset: number) => void;
   onLoadWeek: () => Promise<void>;
-  onMeasure: (kind: 'heart' | 'pressure') => void;
+  onMeasure: (kind: Exclude<LiveMeasurement, null>) => void;
   onStopMeasure: () => void;
 }
 
@@ -229,7 +230,10 @@ function DayContent(props: MetricDetailProps & { snapshot: DaySnapshot | null })
 
   const points = pointsOf(props.metric, snapshot);
   const summary = summarize(points);
-  const showLive = props.metric === 'heart' && props.live === 'heart';
+  const showLiveBpm = props.metric === 'heart' && props.live === 'heart';
+  const showLiveValue =
+    (props.metric === 'hrv' || props.metric === 'spo2' || props.metric === 'stress') && props.live === props.metric;
+  const showLive = showLiveBpm || showLiveValue;
   const chart =
     props.metric === 'heart'
       ? { values: buckets(points, 30), floor: 40, ceiling: undefined }
@@ -241,8 +245,14 @@ function DayContent(props: MetricDetailProps & { snapshot: DaySnapshot | null })
 
   return (
     <>
-      {showLive ? (
+      {showLiveBpm ? (
         <BigValue value={props.liveBpm === null ? '--' : String(props.liveBpm)} unit="bpm sekarang" tone={tone} />
+      ) : showLiveValue ? (
+        <BigValue
+          value={props.liveValue === null ? '--' : String(props.liveValue)}
+          unit={`${metric.unit} sekarang`.trim()}
+          tone={tone}
+        />
       ) : (
         <BigValue
           value={summary ? String(summary.last.value) : '--'}
@@ -250,7 +260,8 @@ function DayContent(props: MetricDetailProps & { snapshot: DaySnapshot | null })
           tone={tone}
         />
       )}
-      {showLive && props.liveBpm === null ? <Subtitle>Mengukur, tahan tangan diam...</Subtitle> : null}
+      {showLiveBpm && props.liveBpm === null ? <Subtitle>Mengukur, tahan tangan diam...</Subtitle> : null}
+      {showLiveValue && props.liveValue === null ? <Subtitle>Mengukur, tahan tangan diam...</Subtitle> : null}
       {props.metric === 'stress' && summary ? (
         <ProgressBar value={summary.last.value / 100} tone={tone} caption="Skala 1–100, makin tinggi makin tegang" />
       ) : null}

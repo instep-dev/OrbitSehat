@@ -1,5 +1,6 @@
 // Konversi byte <-> hex/base64. react-native-ble-plx bertukar data dalam base64,
-// sedangkan log dan test memakai hex seperti keluaran skrip probe.
+// sedangkan log dan test memakai hex seperti keluaran skrip probe. Lepas dari
+// protokol band mana pun - dipakai semua adapter di src/bands/.
 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 

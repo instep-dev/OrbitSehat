@@ -22,12 +22,15 @@ vi.mock('../api/sessionStore', () => ({
   loadSession: (...args: unknown[]) => loadSession(...args),
   clearSession: (...args: unknown[]) => clearSession(...args),
 }));
-// BandClient importe 'react-native' dan 'react-native-ble-plx' - tidak bisa
+// ble/core importe 'react-native' dan 'react-native-ble-plx' - tidak bisa
 // dimuat di lingkungan test (node), jadi seluruh modulnya ditiru.
 const isDeviceBusy = vi.fn().mockReturnValue(false);
-vi.mock('../ble/BandClient', () => ({
-  BandClient: { connect: (...args: unknown[]) => connect(...args) },
+vi.mock('../ble/core', () => ({
   isDeviceBusy: (...args: unknown[]) => isDeviceBusy(...args),
+}));
+const getAdapter = vi.fn();
+vi.mock('../bands/registry', () => ({
+  getAdapter: (...args: unknown[]) => getAdapter(...args),
 }));
 vi.mock('../sync/syncDay', () => ({ syncDay: (...args: unknown[]) => syncDay(...args) }));
 vi.mock('../storage/appState', () => ({
@@ -46,7 +49,7 @@ const status = {
   syncEnabled: true,
   lastSyncedAt: null,
 };
-const device = { id: '31:30:46:31:EF:04', name: 'Perangkat uji' };
+const device = { id: '31:30:46:31:EF:04', name: 'Perangkat uji', bandType: 'airfit' as const };
 const emptySnapshot = (date: string) => ({
   date,
   summary: null,
@@ -66,6 +69,7 @@ describe('runBackgroundSyncOnce', () => {
     loadDevice.mockResolvedValue(device);
     // Belum pernah tersambung -> setiap tier langsung dianggap jatuh waktu.
     loadLastSyncedAt.mockResolvedValue(null);
+    getAdapter.mockReturnValue({ connect: (...args: unknown[]) => connect(...args) });
     connect.mockResolvedValue({ close });
     close.mockResolvedValue(undefined);
     syncDay.mockResolvedValue(emptySnapshot('2026-11-16'));

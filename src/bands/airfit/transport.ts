@@ -1,78 +1,15 @@
-import { PermissionsAndroid, Platform } from 'react-native';
-import { BleManager, State, type Device, type Subscription } from 'react-native-ble-plx';
+import { type Device, type Subscription } from 'react-native-ble-plx';
 
-import {
-  BC_NOTIFY,
-  BC_SERVICE,
-  BC_WRITE,
-  BcReassembler,
-  NAME_PREFIXES,
-  UART_NOTIFY,
-  UART_SERVICE,
-  UART_WRITE,
-  fromBase64,
-  isNoData,
-  parseFrame,
-  toBase64,
-  type BcFrame,
-  type Frame,
-} from '../protocol';
-
-export interface FoundDevice {
-  id: string;
-  name: string;
-  rssi: number | null;
-  /** Nama atau service yang diiklankan cocok dengan band keluarga QWatch Pro. */
-  likelyBand: boolean;
-}
+import { acquireConnection, manager, releaseConnection } from '../../ble/core';
+import { fromBase64, toBase64 } from '../../ble/bytes';
+import { BcReassembler, type BcFrame } from './bc';
+import { isNoData, parseFrame, type Frame } from './frame';
+import { BC_NOTIFY, BC_SERVICE, BC_WRITE, UART_NOTIFY, UART_SERVICE, UART_WRITE } from './uuids';
 
 type FrameListener = (frame: Frame, raw: Uint8Array) => void;
 
-// BleManager hanya boleh ada satu per aplikasi.
-const manager = new BleManager();
-
-// Perangkat hanya melayani satu koneksi BLE sekaligus, dan di aplikasi ini
-// bisa ada dua pemakai: layar yang sedang dibuka pengguna, dan layanan
-// sinkron latar belakang (src/background/task.ts) yang berjalan sendiri.
-// Tanpa penanda ini, keduanya bisa saling menimpa - yang paling berbahaya,
-// salah satu memanggil close() dan memutus koneksi milik yang lain.
-let activeConnectionId: string | null = null;
-
-export async function requestBluetoothPermissions(): Promise<boolean> {
-  if (Platform.OS !== 'android') return true;
-  const permissions =
-    Platform.Version >= 31
-      ? [PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN, PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT]
-      : [PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION];
-  const result = await PermissionsAndroid.requestMultiple(permissions);
-  return permissions.every((p) => result[p] === PermissionsAndroid.RESULTS.GRANTED);
-}
-
-export async function isBluetoothOn(): Promise<boolean> {
-  return (await manager.state()) === State.PoweredOn;
-}
-
-export async function startScan(onDevice: (device: FoundDevice) => void, onError: (message: string) => void) {
-  await manager.startDeviceScan(null, null, (error, device) => {
-    if (error) {
-      onError(error.message);
-      return;
-    }
-    if (!device) return;
-    const name = device.name ?? device.localName ?? '';
-    const advertisesUart = (device.serviceUUIDs ?? []).some((uuid) => uuid.toLowerCase() === UART_SERVICE);
-    const likelyBand = advertisesUart || NAME_PREFIXES.some((prefix) => name.startsWith(prefix));
-    if (!name && !likelyBand) return;
-    onDevice({ id: device.id, name: name || '(tanpa nama)', rssi: device.rssi, likelyBand });
-  });
-}
-
-export async function stopScan() {
-  await manager.stopDeviceScan();
-}
-
-/** Satu koneksi aktif ke band. */
-export class BandClient {
+/** Satu koneksi aktif ke band berprotokol AirFit (keluarga QWatch Pro / QC Wireless). */
+export class AirfitBandClient {
   private listeners = new Set<FrameListener>();
   private bcListeners = new Set<(frame: BcFrame) => void>();
   private bcReassembler = new BcReassembler();
@@ -82,17 +19,14 @@ export class BandClient {
 
   private constructor(readonly device: Device) {}
 
-  static async connect(deviceId: string, onDisconnected: () => void): Promise<BandClient> {
-    if (activeConnectionId === deviceId) {
-      throw new Error('Perangkat sedang dipakai proses sinkronisasi lain. Coba lagi sebentar.');
-    }
-    activeConnectionId = deviceId;
-    let client: BandClient;
+  static async connect(deviceId: string, onDisconnected: () => void): Promise<AirfitBandClient> {
+    acquireConnection(deviceId);
+    let client: AirfitBandClient;
     try {
       const device = await manager.connectToDevice(deviceId, { requestMTU: 247 });
-      client = new BandClient(device);
+      client = new AirfitBandClient(device);
     } catch (error) {
-      activeConnectionId = null;
+      releaseConnection(deviceId);
       throw error;
     }
     try {
@@ -206,12 +140,7 @@ export class BandClient {
     this.bcListeners.clear();
     for (const subscription of this.subscriptions) subscription.remove();
     this.subscriptions = [];
-    if (activeConnectionId === this.device.id) activeConnectionId = null;
+    releaseConnection(this.device.id);
     await manager.cancelDeviceConnection(this.device.id).catch(() => undefined);
   }
-}
-
-/** Dipakai layanan latar belakang untuk tidak menyerobot koneksi yang sedang dipakai layar lain. */
-export function isDeviceBusy(deviceId: string): boolean {
-  return activeConnectionId === deviceId;
 }

@@ -14,14 +14,6 @@ import {
 } from 'react-native';
 
 import {
-  BandClient,
-  isBluetoothOn,
-  requestBluetoothPermissions,
-  startScan,
-  stopScan,
-  type FoundDevice,
-} from './src/ble/BandClient';
-import {
   Cmd,
   RealtimeType,
   batteryRequest,
@@ -32,9 +24,15 @@ import {
   realtimeStop,
   setTimeRequest,
   toHex,
-  type Battery,
-} from './src/protocol';
+} from './src/bands/airfit';
+import { detectBandType, getAdapter, listAdapters } from './src/bands/registry';
+import { AirfitBandClient } from './src/bands/airfit/transport';
+import type { BandSession, BandType } from './src/bands/types';
+import { liveMeasureStart, liveMeasureStop, parseLiveMeasure, type LiveMetricKind } from './src/bands/fitband-a';
+import { FitBandATransport } from './src/bands/fitband-a/transport';
+import { isBluetoothOn, requestBluetoothPermissions, startScan, stopScan } from './src/ble/core';
 import { ApiError, getStatus, grantConsent, login, uploadDay, type Session, type SyncStatus } from './src/api/client';
+import type { Battery } from './src/domain/Battery';
 import { clearSession, loadSession, saveSession } from './src/api/sessionStore';
 import { registerBackgroundSyncTask } from './src/background/task';
 import { loadDevice, saveDevice } from './src/storage/appState';
@@ -56,19 +54,40 @@ type Screen =
   | { name: 'login' }
   | { name: 'consent' };
 
+/** Hasil pindai setelah dicocokkan ke registry band (src/bands/registry.ts). */
+interface ScannedDevice {
+  id: string;
+  name: string;
+  rssi: number | null;
+  bandType: BandType | null;
+  /** true bila jenis band berhasil dikenali dari nama/service yang diiklankan. */
+  likelyBand: boolean;
+}
+
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 const SCAN_SECONDS = 12;
-const MEASURE_SECONDS = { heart: 60, pressure: 90 };
+// HRV balas cepat (beberapa detik); SpO2/stres pernah butuh sampai ~90 detik saat diuji nyata.
+const MEASURE_SECONDS = { heart: 60, pressure: 90, hrv: 20, spo2: 100, stress: 100 };
 const LOG_LIMIT = 60;
 
-const realtimeTypeOf = (kind: Exclude<LiveMeasurement, null>) =>
+const realtimeTypeOf = (kind: 'heart' | 'pressure') =>
   kind === 'heart' ? RealtimeType.HeartRate : RealtimeType.BloodPressure;
+
+const isFitbandLiveKind = (kind: Exclude<LiveMeasurement, null>): kind is LiveMetricKind =>
+  kind === 'hrv' || kind === 'spo2' || kind === 'stress';
+
+/** Metrik yang punya tombol "Ukur sekarang" di dashboard, per jenis band - lihat connect() dan commands.ts masing-masing adapter. */
+const measurableMetricsFor = (bandType: BandType | null): MetricKey[] => {
+  if (bandType === 'airfit') return ['heart', 'pressure'];
+  if (bandType === 'fitband-a') return ['hrv', 'spo2', 'stress'];
+  return [];
+};
 
 export default function App() {
   const [phase, setPhase] = useState<Phase>('idle');
   const [screen, setScreen] = useState<Screen>({ name: 'home' });
-  const [devices, setDevices] = useState<FoundDevice[]>([]);
+  const [devices, setDevices] = useState<ScannedDevice[]>([]);
   const [deviceName, setDeviceName] = useState('');
   const [battery, setBattery] = useState<Battery | null>(null);
   const [message, setMessage] = useState('');
@@ -81,6 +100,8 @@ export default function App() {
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
   const [live, setLive] = useState<LiveMeasurement>(null);
   const [liveBpm, setLiveBpm] = useState<number | null>(null);
+  const [liveValue, setLiveValue] = useState<number | null>(null);
+  const [connectedBandType, setConnectedBandType] = useState<BandType | null>(null);
   const [pressures, setPressures] = useState<PressureEstimate[]>([]);
   // Akun Portal Pasien EpicSehat dan keadaan pengiriman data.
   const [sessionReady, setSessionReady] = useState(false);
@@ -91,7 +112,7 @@ export default function App() {
   const [uploading, setUploading] = useState(false);
   const [lastUploadedAt, setLastUploadedAt] = useState<Date | null>(null);
 
-  const client = useRef<BandClient | null>(null);
+  const client = useRef<BandSession | null>(null);
   const sessionRef = useRef<Session | null>(null);
   const syncStatusRef = useRef<SyncStatus | null>(null);
   const deviceRef = useRef<{ id: string; name: string } | null>(null);
@@ -224,6 +245,8 @@ export default function App() {
     setScreen({ name: 'home' });
     setBattery(null);
     setLiveBpm(null);
+    setLiveValue(null);
+    setConnectedBandType(null);
     setPressures([]);
     setSyncing(false);
     setWeekProgress(null);
@@ -268,7 +291,7 @@ export default function App() {
       if (!stored) return;
       if (!(await requestBluetoothPermissions())) return;
       if (!(await isBluetoothOn())) return;
-      await connect({ id: stored.id, name: stored.name, rssi: null, likelyBand: true });
+      await connect({ id: stored.id, name: stored.name, rssi: null, bandType: stored.bandType, likelyBand: true });
     })();
     // Hanya sekali saat aplikasi dibuka.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -307,12 +330,19 @@ export default function App() {
     setDevices([]);
     setPhase('scanning');
     await startScan(
-      (found) =>
+      (found) => {
+        const bandType = detectBandType(found.name, found.serviceUUIDs);
+        const likelyBand = bandType !== null;
+        // Sembunyikan noise BLE di sekitar (headset, dsb.) yang tidak punya nama
+        // dan tidak dikenali sebagai band mana pun.
+        if (!found.name && !likelyBand) return;
+        const scanned: ScannedDevice = { id: found.id, name: found.name || '(tanpa nama)', rssi: found.rssi, bandType, likelyBand };
         setDevices((previous) =>
-          [...previous.filter((d) => d.id !== found.id), found].sort(
+          [...previous.filter((d) => d.id !== scanned.id), scanned].sort(
             (a, b) => Number(b.likelyBand) - Number(a.likelyBand) || (b.rssi ?? -999) - (a.rssi ?? -999),
           ),
-        ),
+        );
+      },
       (error) => {
         setPhase('idle');
         setMessage(`Pencarian gagal: ${error}`);
@@ -324,11 +354,16 @@ export default function App() {
     }, SCAN_SECONDS * 1000);
   };
 
+  // Baterai, diagnostik, dan pengiriman perintah mentah: AirFit dan Fit Band
+  // Type-A punya transport berbeda tapi keduanya menyediakan send() yang sama
+  // bentuknya - lihat catatan di connect() di bawah soal apa yang masih
+  // AirFit-only (baterai, diagnostik paket, ukur detak jantung/tekanan darah).
   const send = async (label: string, frame: Uint8Array) => {
-    if (!client.current) return;
+    const transport = client.current?.raw;
+    if (!(transport instanceof AirfitBandClient) && !(transport instanceof FitBandATransport)) return;
     addLog(`-> ${toHex(frame)}  ${label}`);
     try {
-      await client.current.send(frame);
+      await transport.send(frame);
     } catch (error) {
       setMessage(`Gagal mengirim (${label}): ${(error as Error).message}`);
     }
@@ -341,17 +376,27 @@ export default function App() {
     if (measureTimer.current) clearTimeout(measureTimer.current);
     measureTimer.current = null;
     setLiveState(null);
-    await send('stop pengukuran', realtimeStop(realtimeTypeOf(kind)));
+    if (isFitbandLiveKind(kind)) {
+      await send('stop pengukuran', liveMeasureStop(kind));
+    } else {
+      await send('stop pengukuran', realtimeStop(realtimeTypeOf(kind)));
+    }
   };
 
   const startMeasure = async (kind: Exclude<LiveMeasurement, null>) => {
     if (syncingRef.current || liveRef.current) return;
     setMessage('');
     if (kind === 'heart') setLiveBpm(null);
+    else if (isFitbandLiveKind(kind)) setLiveValue(null);
     setLiveState(kind);
-    await send(kind === 'heart' ? 'mulai detak jantung' : 'mulai tekanan darah', realtimeStart(realtimeTypeOf(kind)));
+    if (isFitbandLiveKind(kind)) {
+      await send(`mulai ukur ${kind}`, liveMeasureStart(kind));
+    } else {
+      await send(kind === 'heart' ? 'mulai detak jantung' : 'mulai tekanan darah', realtimeStart(realtimeTypeOf(kind)));
+    }
     measureTimer.current = setTimeout(() => {
-      if (kind === 'pressure') setMessage('Perangkat tidak memberi hasil tekanan darah. Coba lagi dengan tangan diam.');
+      if (isFitbandLiveKind(kind)) setMessage('Pengukuran tidak berhasil. Pastikan band terpasang rapat dan tangan diam.');
+      else if (kind === 'pressure') setMessage('Perangkat tidak memberi hasil tekanan darah. Coba lagi dengan tangan diam.');
       void stopMeasure();
     }, MEASURE_SECONDS[kind] * 1000);
   };
@@ -447,68 +492,114 @@ export default function App() {
     setDayOffset(0);
   };
 
-  const connect = async (found: FoundDevice) => {
+  const connect = async (found: ScannedDevice) => {
     clearTimers();
     await stopScan();
     setPhase('connecting');
     setMessage('');
     setLog([]);
     try {
-      const connected = await BandClient.connect(found.id, () => resetToIdle('Koneksi ke perangkat terputus.'));
-      client.current = connected;
-      connected.onFrame((frame, raw) => {
-        addLog(`<- ${toHex(raw)}${frame.checksumOk ? '' : '  [checksum salah]'}`);
-        if (!frame.checksumOk) return;
+      // Deteksi saat memindai cuma heuristik dari nama/UUID yang diiklankan -
+      // paket iklan tidak selalu menyertakan service UUID-nya, jadi ini hanya
+      // dipakai untuk urutan/badge "Kompatibel", BUKAN gerbang keras. Kalau
+      // tidak terdeteksi, coba semua adapter terdaftar; yang benar-benar
+      // menentukan cocok/tidak adalah pemeriksaan service GATT asli di dalam
+      // connect() masing-masing adapter (baru ada setelah koneksi BLE sungguhan
+      // terbentuk, jauh lebih bisa diandalkan daripada data iklan).
+      const candidates = found.bandType ? [getAdapter(found.bandType)] : listAdapters();
+      let session: BandSession | null = null;
+      let bandType: BandType | null = null;
+      let lastError: unknown = new Error('Perangkat ini tidak didukung aplikasi.');
+      for (const adapter of candidates) {
+        try {
+          session = await adapter.connect(found.id, () => resetToIdle('Koneksi ke perangkat terputus.'));
+          bandType = adapter.type;
+          break;
+        } catch (error) {
+          lastError = error;
+        }
+      }
+      if (!session || !bandType) throw lastError;
+      client.current = session;
+      setConnectedBandType(bandType);
+      // Baterai, diagnostik paket mentah, dan pengukuran detak jantung/tekanan
+      // darah langsung baru digeneralisasi untuk protokol AirFit; band lain
+      // butuh jalurnya sendiri di adapter masing-masing sebelum fitur ini bisa
+      // ikut aktif untuknya.
+      if (bandType === 'airfit' && session.raw instanceof AirfitBandClient) {
+        const transport = session.raw;
+        transport.onFrame((frame, raw) => {
+          addLog(`<- ${toHex(raw)}${frame.checksumOk ? '' : '  [checksum salah]'}`);
+          if (!frame.checksumOk) return;
 
-        const batteryReading = parseBattery(frame);
-        if (batteryReading) setBattery(batteryReading);
+          const batteryReading = parseBattery(frame);
+          if (batteryReading) setBattery(batteryReading);
 
-        if (liveRef.current === 'heart') {
-          const reading = parseRealtime(frame);
-          if (reading?.type === RealtimeType.HeartRate) {
-            if (reading.status === 'value') setLiveBpm(reading.value);
-            else if (reading.status === 'error') {
+          if (liveRef.current === 'heart') {
+            const reading = parseRealtime(frame);
+            if (reading?.type === RealtimeType.HeartRate) {
+              if (reading.status === 'value') setLiveBpm(reading.value);
+              else if (reading.status === 'error') {
+                setMessage(`Perangkat menolak pengukuran (kode ${reading.errorCode}). Pastikan terpasang di pergelangan.`);
+                void stopMeasure();
+              }
+            }
+          } else if (liveRef.current === 'pressure') {
+            const reading = parseBloodPressure(frame);
+            if (reading?.status === 'value') {
+              const estimate = { systolic: reading.systolic, diastolic: reading.diastolic, takenAt: new Date() };
+              pressuresRef.current = [estimate, ...pressuresRef.current];
+              setPressures(pressuresRef.current);
+              void stopMeasure();
+              // Perangkat tidak menyimpan riwayat tekanan darah, jadi langsung dikirim.
+              void pushToEpicSehat();
+            } else if (reading?.status === 'error') {
               setMessage(`Perangkat menolak pengukuran (kode ${reading.errorCode}). Pastikan terpasang di pergelangan.`);
               void stopMeasure();
             }
           }
-        } else if (liveRef.current === 'pressure') {
-          const reading = parseBloodPressure(frame);
-          if (reading?.status === 'value') {
-            const estimate = { systolic: reading.systolic, diastolic: reading.diastolic, takenAt: new Date() };
-            pressuresRef.current = [estimate, ...pressuresRef.current];
-            setPressures(pressuresRef.current);
-            void stopMeasure();
-            // Perangkat tidak menyimpan riwayat tekanan darah, jadi langsung dikirim.
-            void pushToEpicSehat();
-          } else if (reading?.status === 'error') {
-            setMessage(`Perangkat menolak pengukuran (kode ${reading.errorCode}). Pastikan terpasang di pergelangan.`);
-            void stopMeasure();
-          }
-        }
 
-        // Perangkat mengakhiri pengukuran sendiri.
-        if (frame.cmd === Cmd.RealtimeStop && liveRef.current) {
-          if (measureTimer.current) clearTimeout(measureTimer.current);
-          measureTimer.current = null;
-          setLiveState(null);
-        }
-      });
+          // Perangkat mengakhiri pengukuran sendiri.
+          if (frame.cmd === Cmd.RealtimeStop && liveRef.current) {
+            if (measureTimer.current) clearTimeout(measureTimer.current);
+            measureTimer.current = null;
+            setLiveState(null);
+          }
+        });
+      }
+      if (bandType === 'fitband-a' && session.raw instanceof FitBandATransport) {
+        const transport = session.raw;
+        transport.onFrame((frame) => {
+          const kind = liveRef.current;
+          if (!kind || !isFitbandLiveKind(kind)) return;
+          const value = parseLiveMeasure(frame, kind);
+          if (value === null) return;
+          setLiveValue(value);
+          void stopMeasure();
+          // Hasil manual ini juga baru masuk ke buffer riwayat band (lihat
+          // history.ts) - sinkron ulang hari ini supaya langsung terlihat dan
+          // ikut terkirim ke EpicSehat, bukan cuma tampil sekilas di kartu.
+          void loadDays([0], true, false);
+        });
+      }
       deviceRef.current = { id: found.id, name: found.name };
       // Dibaca layanan latar belakang (src/background/sync.ts) untuk menyambung
       // ulang sendiri tanpa memindai, termasuk saat aplikasi ini tidak terbuka.
-      void saveDevice({ id: found.id, name: found.name });
+      void saveDevice({ id: found.id, name: found.name, bandType });
       setDeviceName(found.name);
       setPhase('connected');
-      // Setel jam perangkat lebih dulu dan tunggu balasannya, supaya data yang
-      // direkam setelah ini jatuh di tanggal dan jam yang benar.
-      const timeRequest = setTimeRequest(new Date());
-      addLog(`-> ${toHex(timeRequest)}  setel jam`);
-      const timeReply = await connected.collect(timeRequest, Cmd.SetTime, 500, 3000);
-      if (timeReply.length === 0 || timeReply.some((frame) => frame.failed)) {
-        setMessage('Jam perangkat tidak berhasil disetel. Data baru mungkin tercatat pada waktu yang keliru.');
+      if (bandType === 'airfit' && session.raw instanceof AirfitBandClient) {
+        const transport = session.raw;
+        // Setel jam perangkat lebih dulu dan tunggu balasannya, supaya data yang
+        // direkam setelah ini jatuh di tanggal dan jam yang benar.
+        const timeRequest = setTimeRequest(new Date());
+        addLog(`-> ${toHex(timeRequest)}  setel jam`);
+        const timeReply = await transport.collect(timeRequest, Cmd.SetTime, 500, 3000);
+        if (timeReply.length === 0 || timeReply.some((frame) => frame.failed)) {
+          setMessage('Jam perangkat tidak berhasil disetel. Data baru mungkin tercatat pada waktu yang keliru.');
+        }
+        await send('baterai', batteryRequest());
       }
-      await send('baterai', batteryRequest());
       await loadDays([0], true, false);
     } catch (error) {
       resetToIdle(`Gagal tersambung: ${(error as Error).message}`);
@@ -533,6 +624,7 @@ export default function App() {
           weekProgress={weekProgress}
           live={live}
           liveBpm={liveBpm}
+          liveValue={liveValue}
           pressures={pressures}
           onBack={goHome}
           onSelectDay={selectDay}
@@ -594,6 +686,8 @@ export default function App() {
         pressures={pressures}
         live={live}
         liveBpm={liveBpm}
+        liveValue={liveValue}
+        measurableMetrics={measurableMetricsFor(connectedBandType)}
         onMeasure={startMeasure}
         onStopMeasure={stopMeasure}
         onRefresh={() => loadDays([0], true, false)}

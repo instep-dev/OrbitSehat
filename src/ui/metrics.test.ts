@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { BcReassembler, fromHex, parseSleep } from '../protocol';
+import { BcReassembler, fromHex, parseSleep } from '../bands/airfit';
 import type { DaySnapshot } from '../sync/syncDay';
 import { clock, dailyValue, duration, sleepSummary } from './metrics';
 

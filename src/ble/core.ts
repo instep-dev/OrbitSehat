@@ -1,0 +1,78 @@
+import { PermissionsAndroid, Platform } from 'react-native';
+import { BleManager, State } from 'react-native-ble-plx';
+
+// Primitif BLE umum, lepas dari protokol band mana pun. Deteksi jenis band dari
+// hasil pindai ada di src/bands/registry.ts, dipanggil pemakai modul ini (App.tsx),
+// supaya modul ini tidak perlu tahu apa-apa tentang band yang didukung.
+
+export interface ScannedBleDevice {
+  id: string;
+  name: string;
+  rssi: number | null;
+  serviceUUIDs: string[];
+}
+
+// BleManager hanya boleh ada satu per aplikasi.
+export const manager = new BleManager();
+
+// Perangkat hanya melayani satu koneksi BLE sekaligus, dan di aplikasi ini
+// bisa ada dua pemakai: layar yang sedang dibuka pengguna, dan layanan
+// sinkron latar belakang (src/background/task.ts) yang berjalan sendiri.
+// Tanpa penanda ini, keduanya bisa saling menimpa - yang paling berbahaya,
+// salah satu memanggil close() dan memutus koneksi milik yang lain.
+let activeConnectionId: string | null = null;
+
+export async function requestBluetoothPermissions(): Promise<boolean> {
+  if (Platform.OS !== 'android') return true;
+  const permissions =
+    Platform.Version >= 31
+      ? [PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN, PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT]
+      : [PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION];
+  const result = await PermissionsAndroid.requestMultiple(permissions);
+  return permissions.every((p) => result[p] === PermissionsAndroid.RESULTS.GRANTED);
+}
+
+export async function isBluetoothOn(): Promise<boolean> {
+  return (await manager.state()) === State.PoweredOn;
+}
+
+export async function startScan(
+  onDevice: (device: ScannedBleDevice) => void,
+  onError: (message: string) => void,
+): Promise<void> {
+  await manager.startDeviceScan(null, null, (error, device) => {
+    if (error) {
+      onError(error.message);
+      return;
+    }
+    if (!device) return;
+    const name = device.name ?? device.localName ?? '';
+    // Tidak difilter di sini - menyaring berdasarkan nama/jenis yang dikenal
+    // butuh registry band, dan modul ini sengaja lepas dari itu (lihat
+    // komentar di atas). Pemanggil (App.tsx) yang memutuskan device mana
+    // yang pantas ditampilkan.
+    onDevice({ id: device.id, name, rssi: device.rssi, serviceUUIDs: device.serviceUUIDs ?? [] });
+  });
+}
+
+export async function stopScan(): Promise<void> {
+  await manager.stopDeviceScan();
+}
+
+/** Dipanggil adapter band sebelum membuka koneksi BLE baru ke suatu perangkat. */
+export function acquireConnection(deviceId: string): void {
+  if (activeConnectionId === deviceId) {
+    throw new Error('Perangkat sedang dipakai proses sinkronisasi lain. Coba lagi sebentar.');
+  }
+  activeConnectionId = deviceId;
+}
+
+/** Dipanggil adapter band saat koneksi gagal dibuka atau sedang ditutup. */
+export function releaseConnection(deviceId: string): void {
+  if (activeConnectionId === deviceId) activeConnectionId = null;
+}
+
+/** Dipakai layanan latar belakang untuk tidak menyerobot koneksi yang sedang dipakai layar lain. */
+export function isDeviceBusy(deviceId: string): boolean {
+  return activeConnectionId === deviceId;
+}

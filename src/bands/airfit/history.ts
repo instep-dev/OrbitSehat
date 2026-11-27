@@ -1,3 +1,4 @@
+import type { DayPoint, Spo2Hour, SleepNight, SleepSegment, SleepStage, StepSlot, TodaySummary } from '../../domain/DaySnapshot';
 import { buildBcFrame } from './bc';
 import { buildFrame, isNoData, type Frame } from './frame';
 
@@ -17,24 +18,12 @@ export const BcType = {
   Spo2: 0x2a,
 } as const;
 
-/** Titik data pada satu hari; waktu dinyatakan sebagai menit sejak tengah malam waktu lokal band. */
-export interface DayPoint {
-  minuteOfDay: number;
-  value: number;
-}
-
 const bcd = (byte: number) => ((byte >> 4) & 15) * 10 + (byte & 15);
 const u16le = (bytes: Uint8Array, at: number) => bytes[at] | (bytes[at + 1] << 8);
 const u24be = (bytes: Uint8Array, at: number) => (bytes[at] << 16) | (bytes[at + 1] << 8) | bytes[at + 2];
 const bySequence = (frames: Frame[]) => [...frames].sort((a, b) => a.bytes[1] - b.bytes[1]);
 
 // ── Ringkasan hari ini (cmd 72) ──────────────────────────────────────────────
-
-export interface TodaySummary {
-  steps: number;
-  caloriesKcal: number;
-  distanceM: number;
-}
 
 export function todaySummaryRequest(): Uint8Array {
   return buildFrame(HistoryCmd.TodaySummary);
@@ -51,15 +40,6 @@ export function parseTodaySummary(frame: Frame): TodaySummary | null {
 }
 
 // ── Langkah per slot (cmd 67) ────────────────────────────────────────────────
-
-export interface StepSlot {
-  /** Tanggal lokal band, YYYY-MM-DD. */
-  date: string;
-  minuteOfDay: number;
-  steps: number;
-  caloriesKcal: number;
-  distanceM: number;
-}
 
 /** dayOffset 0 = hari ini, 1 = kemarin, dst. */
 export function stepsRequest(dayOffset: number): Uint8Array {
@@ -161,14 +141,6 @@ function toPoints(values: number[], intervalMin: number): DayPoint[] {
 
 // ── Riwayat SpO2 per jam (kanal data besar, tipe 0x2A) ───────────────────────
 
-export interface Spo2Hour {
-  /** 0 = hari ini, 1 = kemarin, dst. */
-  dayOffset: number;
-  hour: number;
-  min: number;
-  max: number;
-}
-
 export function spo2Request(dayOffset: number): Uint8Array {
   return buildBcFrame(BcType.Spo2, [-dayOffset & 0xff]);
 }
@@ -189,24 +161,7 @@ export function parseSpo2(body: Uint8Array): Spo2Hour[] {
 
 // ── Riwayat tidur (kanal data besar, tipe 0x27) ──────────────────────────────
 
-export type SleepStage = 'light' | 'deep' | 'rem' | 'awake';
-
 const SLEEP_STAGES: Record<number, SleepStage> = { 2: 'light', 3: 'deep', 4: 'rem', 5: 'awake' };
-
-export interface SleepSegment {
-  stage: SleepStage;
-  minutes: number;
-}
-
-export interface SleepNight {
-  /** Hari bangun: 0 = tidur yang berakhir hari ini, 1 = kemarin, dst. */
-  dayOffset: number;
-  /** Menit sejak tengah malam. Bila lebih besar dari endMinute, tidur dimulai sebelum tengah malam. */
-  startMinute: number;
-  endMinute: number;
-  /** Urut waktu dari mulai tidur sampai bangun. */
-  segments: SleepSegment[];
-}
 
 /** Meminta semua malam yang masih tersimpan di perangkat. */
 export function sleepRequest(): Uint8Array {
@@ -237,10 +192,4 @@ export function parseSleep(body: Uint8Array): SleepNight[] {
     at = end;
   }
   return nights;
-}
-
-export function sleepStageMinutes(night: SleepNight): Record<SleepStage, number> {
-  const totals: Record<SleepStage, number> = { light: 0, deep: 0, rem: 0, awake: 0 };
-  for (const segment of night.segments) totals[segment.stage] += segment.minutes;
-  return totals;
 }

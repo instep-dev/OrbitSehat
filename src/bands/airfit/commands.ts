@@ -1,3 +1,4 @@
+import type { Battery } from '../../domain/Battery';
 import { buildFrame, type Frame } from './frame';
 
 // Hanya perintah yang sudah terverifikasi di band AirFit Helio yang ada di sini.
@@ -38,11 +39,6 @@ export function setTimeRequest(now: Date): Uint8Array {
 
 export function batteryRequest(): Uint8Array {
   return buildFrame(Cmd.Battery);
-}
-
-export interface Battery {
-  percent: number;
-  charging: boolean;
 }
 
 export function parseBattery(frame: Frame): Battery | null {
