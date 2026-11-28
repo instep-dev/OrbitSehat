@@ -22,13 +22,13 @@ export interface MetricInfo {
 }
 
 export const METRICS: Record<MetricKey, MetricInfo> = {
-  activity: { key: 'activity', title: 'Aktivitas', icon: 'shoe-print', tone: tones.activity, unit: 'langkah', dailyLabel: 'Total langkah' },
+  activity: { key: 'activity', title: 'Tingkat Aktif', icon: 'shoe-print', tone: tones.activity, unit: 'langkah', dailyLabel: 'Total langkah' },
   heart: { key: 'heart', title: 'Detak jantung', icon: 'heart-pulse', tone: tones.heart, unit: 'bpm', dailyLabel: 'Rata-rata bpm' },
   spo2: { key: 'spo2', title: 'Oksigen darah (SpO2)', icon: 'water-percent', tone: tones.spo2, unit: '%', dailyLabel: 'Rata-rata %' },
   hrv: { key: 'hrv', title: 'Variabilitas detak jantung (HRV)', icon: 'pulse', tone: tones.hrv, unit: 'ms', dailyLabel: 'Rata-rata ms' },
-  stress: { key: 'stress', title: 'Stres', icon: 'meditation', tone: tones.stress, unit: '', dailyLabel: 'Rata-rata skor' },
+  stress: { key: 'stress', title: 'Tingkat Stres', icon: 'meditation', tone: tones.stress, unit: '', dailyLabel: 'Rata-rata skor' },
   pressure: { key: 'pressure', title: 'Tekanan darah', icon: 'gauge', tone: tones.pressure, unit: 'mmHg', dailyLabel: null },
-  sleep: { key: 'sleep', title: 'Tidur', icon: 'sleep', tone: tones.sleep, unit: 'jam', dailyLabel: 'Jam tidur' },
+  sleep: { key: 'sleep', title: 'Pola Tidur', icon: 'sleep', tone: tones.sleep, unit: 'jam', dailyLabel: 'Jam tidur' },
 };
 
 export const HOME_ORDER: MetricKey[] = ['activity', 'heart', 'spo2', 'hrv', 'stress', 'pressure', 'sleep'];

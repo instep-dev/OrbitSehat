@@ -4,7 +4,6 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import type { DaySnapshot } from '../sync/syncDay';
 import {
   BigValue,
-  Button,
   Card,
   Chip,
   CompareBars,
@@ -27,7 +26,6 @@ import {
   buckets,
   clock,
   dailyValue,
-  dayLabel,
   duration,
   longDate,
   dateOfOffset,
@@ -43,6 +41,14 @@ import { colors } from './theme';
 
 export const WEEK_DAYS = 7;
 
+/** Pilihan rentang di tab Riwayat: "7 Hari" menampilkan diagram perbandingan (dulu tombol terpisah). */
+const RANGE_OPTIONS = [
+  { key: 'today', label: 'Hari Ini' },
+  { key: 'yesterday', label: 'Kemarin' },
+  { key: 'week', label: '7 Hari' },
+] as const;
+type RangeKey = (typeof RANGE_OPTIONS)[number]['key'];
+
 export interface MetricDetailProps {
   metric: MetricKey;
   days: Record<number, DaySnapshot>;
@@ -54,7 +60,8 @@ export interface MetricDetailProps {
   liveBpm: number | null;
   liveValue: number | null;
   pressures: PressureEstimate[];
-  /** Tanpa ini, panah kembali di header disembunyikan - dipakai saat tampil di dalam tab Riwayat. */
+  /** Tanpa ini, seluruh header (panah kembali + judul metrik) disembunyikan - dipakai
+   * saat tampil di dalam tab Riwayat, karena nama metrik sudah ada di dropdown. */
   onBack?: () => void;
   onSelectDay: (dayOffset: number) => void;
   onLoadWeek: () => Promise<void>;
@@ -63,67 +70,63 @@ export interface MetricDetailProps {
 }
 
 export function MetricDetail(props: MetricDetailProps) {
-  const [comparing, setComparing] = useState(false);
+  // "week" menampilkan diagram perbandingan 7 hari (openCompare); "today"/"yesterday"
+  // menampilkan kartu satu hari lewat dayOffset 0/1 - lihat RANGE_OPTIONS di atas.
+  const [range, setRange] = useState<RangeKey>(props.dayOffset === 1 ? 'yesterday' : 'today');
   const metric = METRICS[props.metric];
   const { tone } = metric;
   const snapshot = props.days[props.dayOffset] ?? null;
   const busy = props.syncing || props.live !== null;
   const hasHistory = metric.dailyLabel !== null;
+  const comparing = range === 'week';
 
-  const openCompare = async () => {
-    setComparing(true);
-    await props.onLoadWeek();
+  const selectRange = async (next: RangeKey) => {
+    setRange(next);
+    if (next === 'today') props.onSelectDay(0);
+    else if (next === 'yesterday') props.onSelectDay(1);
+    else await props.onLoadWeek();
   };
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <View style={styles.header}>
-        {props.onBack ? (
+      {props.onBack ? (
+        <View style={styles.header}>
           <Pressable onPress={props.onBack} hitSlop={12} accessibilityRole="button" accessibilityLabel="Kembali">
             <Icon name="arrow-left" size={26} color={colors.ink} />
           </Pressable>
-        ) : null}
-        <Text style={[styles.title, !props.onBack && styles.titleNoBack]}>{metric.title}</Text>
-        <Icon name={metric.icon} size={26} color={tone.accent} />
-      </View>
+          <Text style={styles.title}>{metric.title}</Text>
+          <Icon name={metric.icon} size={26} color={tone.accent} />
+        </View>
+      ) : null}
 
       {hasHistory ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.days}>
-          {Array.from({ length: WEEK_DAYS }, (_, offset) => (
+        <View style={styles.days}>
+          {RANGE_OPTIONS.map((option) => (
             <Chip
-              key={offset}
-              label={dayLabel(offset)}
-              active={offset === props.dayOffset}
-              onPress={() => props.onSelectDay(offset)}
+              key={option.key}
+              label={option.label}
+              active={option.key === range}
+              onPress={() => void selectRange(option.key)}
               disabled={busy}
             />
           ))}
-        </ScrollView>
+        </View>
       ) : null}
 
-      <Card tone={tone} title={hasHistory ? longDate(dateOfOffset(props.dayOffset)) : 'Pengukuran sesi ini'}>
-        {props.syncing && !snapshot && hasHistory ? (
-          <View style={styles.loading}>
-            <ActivityIndicator color={tone.accent} />
-            <Text style={styles.loadingText}>Mengambil data dari perangkat...</Text>
-          </View>
-        ) : (
-          <DayContent {...props} snapshot={snapshot} />
-        )}
-      </Card>
-
-      {hasHistory && !comparing ? (
-        <Button
-          label="Bandingkan dengan 7 hari terakhir"
-          icon="chart-bar"
-          onPress={openCompare}
-          tone={tone}
-          variant="outline"
-          disabled={busy}
-        />
-      ) : null}
-
-      {hasHistory && comparing ? <Comparison {...props} /> : null}
+      {comparing ? (
+        <Comparison {...props} />
+      ) : (
+        <Card tone={tone} title={hasHistory ? longDate(dateOfOffset(props.dayOffset)) : 'Pengukuran sesi ini'}>
+          {props.syncing && !snapshot && hasHistory ? (
+            <View style={styles.loading}>
+              <ActivityIndicator color={tone.accent} />
+              <Text style={styles.loadingText}>Mengambil data dari perangkat...</Text>
+            </View>
+          ) : (
+            <DayContent {...props} snapshot={snapshot} />
+          )}
+        </Card>
+      )}
 
       {props.metric === 'stress' ? (
         <Note>Skor stres adalah perkiraan perangkat dari pola detak jantung. Gunakan sebagai referensi non-klinis, bukan penilaian klinis.</Note>
@@ -134,6 +137,14 @@ export function MetricDetail(props: MetricDetailProps) {
           atau keputusan pengobatan. Untuk pemantauan tekanan darah, pakai tensimeter manset. Perangkat tidak menyimpan
           riwayat tekanan darah, jadi daftar di atas hanya berisi pengukuran selama aplikasi tersambung.
         </Note>
+      ) : null}
+
+      {/* Placeholder - tempat info tambahan/lain dari EpicSehat per parameter, belum ada isinya. */}
+      {!props.onBack ? (
+        <View style={styles.epicPlaceholder}>
+          <Icon name="information-outline" size={18} color={colors.faint} />
+          <Text style={styles.epicPlaceholderText}>Info tambahan dari EpicSehat akan tampil di sini.</Text>
+        </View>
       ) : null}
     </ScrollView>
   );
@@ -333,8 +344,7 @@ const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 110 },
   header: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
   title: { flex: 1, fontSize: 20, fontWeight: '800', color: colors.ink, marginLeft: 12 },
-  titleNoBack: { marginLeft: 0 },
-  days: { marginBottom: 14, flexGrow: 0 },
+  days: { flexDirection: 'row', marginBottom: 14 },
   loading: { flexDirection: 'row', alignItems: 'center', paddingVertical: 18 },
   loadingText: { marginLeft: 10, color: colors.muted, fontSize: 13 },
   readingRow: {
@@ -347,4 +357,15 @@ const styles = StyleSheet.create({
   },
   readingTime: { color: colors.muted, fontSize: 14 },
   readingValue: { color: colors.ink, fontSize: 14, fontWeight: '700' },
+  epicPlaceholder: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.border,
+    borderRadius: 16,
+    padding: 14,
+    marginTop: 14,
+  },
+  epicPlaceholderText: { flex: 1, fontSize: 12, color: colors.faint, marginLeft: 8, lineHeight: 17 },
 });

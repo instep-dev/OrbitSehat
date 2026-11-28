@@ -1,9 +1,10 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import type { ReactNode } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import type { ElementRef, ReactNode } from 'react';
+import { useRef, useState } from 'react';
+import { Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { IconName } from './metrics';
-import { colors, type Tone } from './theme';
+import { brand, colors, type Tone } from './theme';
 
 export function Icon(props: { name: IconName; size: number; color: string }) {
   return <MaterialCommunityIcons name={props.name} size={props.size} color={props.color} />;
@@ -19,7 +20,10 @@ export function Card(props: {
   /** Tampil selebar kartu di bawah isi, mis. tombol aksi. */
   footer?: ReactNode;
   children: ReactNode;
+  /** true = latar polos (colors.surface), bukan gradasi warna tone - dipakai kartu EpicSehat di Akun. */
+  flat?: boolean;
 }) {
+  const background = props.flat ? { backgroundColor: colors.surface } : { backgroundImage: props.tone.gradient };
   const body = (
     <>
     <View style={styles.cardRow}>
@@ -44,13 +48,13 @@ export function Card(props: {
     </>
   );
 
-  if (!props.onPress) return <View style={[styles.card, { backgroundImage: props.tone.gradient }]}>{body}</View>;
+  if (!props.onPress) return <View style={[styles.card, background]}>{body}</View>;
   return (
     <Pressable
       onPress={props.onPress}
       accessibilityRole="button"
       accessibilityLabel={`${props.title}, buka detail`}
-      style={({ pressed }) => [styles.card, { backgroundImage: props.tone.gradient }, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.card, background, pressed && styles.pressed]}
     >
       {body}
     </Pressable>
@@ -230,10 +234,12 @@ export function Button(props: {
   variant?: 'solid' | 'outline';
   icon?: IconName;
   disabled?: boolean;
+  /** Override warna teks/ikon solid (default putih) - dipakai saat bg terang seperti mint. */
+  textColor?: string;
 }) {
   const accent = props.tone?.accent ?? '#1c6dd0';
   const solid = (props.variant ?? 'solid') === 'solid';
-  const ink = solid ? '#ffffff' : accent;
+  const ink = props.textColor ?? (solid ? '#ffffff' : accent);
   return (
     <Pressable
       onPress={props.onPress}
@@ -262,6 +268,74 @@ export function Chip(props: { label: string; active: boolean; onPress: () => voi
     >
       <Text style={[styles.chipText, props.active && styles.chipTextActive]}>{props.label}</Text>
     </Pressable>
+  );
+}
+
+export interface DropdownOption {
+  key: string;
+  label: string;
+}
+
+/**
+ * Pilihan parameter bergaya dropdown rounded-corner (dipakai tab Riwayat). Posisi
+ * menu diukur dari tombol pemicu lewat measureInWindow, lalu digambar di atas lewat
+ * Modal supaya tidak terpotong ScrollView pembungkusnya.
+ */
+export function Dropdown(props: { options: DropdownOption[]; value: string; onChange: (key: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [anchor, setAnchor] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
+  const triggerRef = useRef<ElementRef<typeof View>>(null);
+  const selected = props.options.find((option) => option.key === props.value) ?? props.options[0];
+
+  const openMenu = () => {
+    triggerRef.current?.measureInWindow((x: number, y: number, width: number, height: number) =>
+      setAnchor({ x, y, width, height }),
+    );
+    setOpen(true);
+  };
+
+  return (
+    <>
+      <Pressable
+        ref={triggerRef}
+        onPress={openMenu}
+        accessibilityRole="button"
+        accessibilityLabel={`Pilih parameter, saat ini ${selected.label}`}
+        style={styles.dropdownTrigger}
+      >
+        <Text style={styles.dropdownTriggerText}>{selected.label}</Text>
+        <Icon name="chevron-down" size={18} color={colors.ink} />
+      </Pressable>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <Pressable style={styles.dropdownBackdrop} onPress={() => setOpen(false)}>
+          {anchor ? (
+            <View
+              style={[styles.dropdownMenu, { top: anchor.y + anchor.height + 6, left: anchor.x, minWidth: anchor.width }]}
+            >
+              {props.options.map((option) => {
+                const active = option.key === selected.key;
+                return (
+                  <Pressable
+                    key={option.key}
+                    onPress={() => {
+                      setOpen(false);
+                      props.onChange(option.key);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    style={[styles.dropdownItem, active && styles.dropdownItemActive]}
+                  >
+                    <Text style={[styles.dropdownItemText, active && styles.dropdownItemTextActive]}>
+                      {option.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
+        </Pressable>
+      </Modal>
+    </>
   );
 }
 
@@ -357,9 +431,37 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  chipActive: { backgroundColor: colors.ink, borderColor: colors.ink },
+  chipActive: { backgroundColor: brand.mint, borderColor: brand.mint },
   chipText: { fontSize: 13, color: colors.muted, fontWeight: '600' },
-  chipTextActive: { color: '#ffffff' },
+  chipTextActive: { color: brand.navy },
+  dropdownTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    alignSelf: 'stretch',
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 16,
+    // ~20% lebih tinggi dari sebelumnya (11 -> 13).
+    paddingVertical: 13,
+  },
+  dropdownTriggerText: { fontSize: 14, fontWeight: '700', color: colors.ink, marginRight: 10 },
+  dropdownBackdrop: { flex: 1 },
+  dropdownMenu: {
+    position: 'absolute',
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: 6,
+    boxShadow: '0px 12px 28px rgba(16, 36, 62, 0.2)',
+  },
+  dropdownItem: { paddingHorizontal: 16, paddingVertical: 11, borderRadius: 12, marginHorizontal: 4 },
+  dropdownItemActive: { backgroundColor: brand.mint },
+  dropdownItemText: { fontSize: 14, color: colors.muted, fontWeight: '600' },
+  dropdownItemTextActive: { color: brand.navy, fontWeight: '800' },
   footer: { marginTop: 18, paddingTop: 18, borderTopWidth: 1, borderTopColor: colors.border, alignItems: 'center' },
   footerLead: { fontSize: 15, fontWeight: '700', color: colors.ink, textAlign: 'center' },
   footerText: { fontSize: 13, color: colors.muted, textAlign: 'center', marginTop: 4, lineHeight: 19 },

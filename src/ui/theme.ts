@@ -39,3 +39,9 @@ export const colors = {
 };
 
 export const heroGradient = 'linear-gradient(160deg, #ffffff 0%, #e6efff 55%, #d5e4ff 100%)';
+
+/** Warna brand OrbitSehat - lihat memori "orbitsehat brand colors". */
+export const brand = {
+  mint: '#91FAD3',
+  navy: '#1F3A5F',
+};

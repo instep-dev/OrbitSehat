@@ -7,7 +7,7 @@ import { FORGOT_PASSWORD_URL, type Session, type SyncStatus } from '../api/clien
 import type { Battery } from '../domain/Battery';
 import { Button, Card, Footer, Icon, Subtitle } from './components';
 import { pad } from './metrics';
-import { colors, tones } from './theme';
+import { brand, colors, tones } from './theme';
 
 const timeOf = (date: Date) => `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 
@@ -220,9 +220,17 @@ export function AccountCard(props: AccountCardProps) {
     return (
       <Card
         tone={tone}
-        title="EpicSehat"
+        title="EpicSehat" flat
         icon="cloud-upload-outline"
-        footer={<Button label="Masuk ke EpicSehat" icon="login" onPress={props.onLogin} tone={tone} />}
+        footer={
+          <Button
+            label="Masuk ke EpicSehat"
+            icon="login"
+            onPress={props.onLogin}
+            tone={{ ...tone, accent: brand.mint }}
+            textColor={brand.navy}
+          />
+        }
       >
         <Subtitle>Masuk dengan akun Portal Pasien agar data Anda dapat dipantau tim medis.</Subtitle>
       </Card>
@@ -241,7 +249,7 @@ export function AccountCard(props: AccountCardProps) {
     return (
       <Card
         tone={tone}
-        title="EpicSehat"
+        title="EpicSehat" flat
         icon="cloud-upload-outline"
         footer={
           <>
@@ -260,7 +268,7 @@ export function AccountCard(props: AccountCardProps) {
     return (
       <Card
         tone={tone}
-        title="EpicSehat"
+        title="EpicSehat" flat
         icon="cloud-upload-outline"
         footer={
           <>
@@ -278,7 +286,7 @@ export function AccountCard(props: AccountCardProps) {
 
   if (!props.status.syncEnabled) {
     return (
-      <Card tone={tone} title="EpicSehat" icon="cloud-upload-outline" footer={logout}>
+      <Card tone={tone} title="EpicSehat" flat icon="cloud-upload-outline" footer={logout}>
         {signedIn}
         <Subtitle>Pengiriman data untuk akun ini sedang dinonaktifkan. Hubungi klinik Anda.</Subtitle>
         {error}
@@ -289,7 +297,7 @@ export function AccountCard(props: AccountCardProps) {
   return (
     <Card
       tone={tone}
-      title="EpicSehat"
+      title="EpicSehat" flat
       icon="cloud-check-outline"
       footer={
         <>
@@ -322,37 +330,41 @@ export function AccountCard(props: AccountCardProps) {
 export interface AccountScreenProps extends AccountCardProps {
   deviceName: string;
   battery: Battery | null;
+  /** Dipindahkan dari hero card Beranda, lihat Dashboard.tsx. */
+  syncing: boolean;
+  lastSyncedAt: Date | null;
   /** Ajakan menonaktifkan optimisasi baterai, lihat BatteryOptimizationNotice. */
   batteryNotice?: ReactNode;
   onDisconnect: () => void;
-  onOpenDiagnostics: () => void;
 }
 
-/** Tab "Akun": status EpicSehat, perangkat tersambung, dan pintu ke diagnostik. */
+/** Tab "Akun": perangkat tersambung (mode, baterai, status sinkron) dan status EpicSehat. */
 export function AccountScreen(props: AccountScreenProps) {
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <Text style={styles.screenTitle}>Akun & Perangkat</Text>
-      {props.batteryNotice}
-      <AccountCard {...props} />
 
       <View style={styles.deviceCard}>
         <Text style={styles.label}>Perangkat tersambung</Text>
-        <Text style={styles.deviceName}>{props.deviceName}</Text>
+        <View style={styles.deviceNameRow}>
+          <View style={styles.onlineDot} />
+          <Text style={styles.deviceName}>{props.deviceName}</Text>
+        </View>
         <Text style={styles.deviceBattery}>
           Baterai {props.battery ? `${props.battery.percent}%${props.battery.charging ? ' (mengisi)' : ''}` : '...'}
+        </Text>
+        <Text style={styles.syncStatus}>
+          {props.syncing
+            ? 'Menyinkronkan data dari perangkat...'
+            : props.lastSyncedAt
+              ? `Sinkron terakhir ${timeOf(props.lastSyncedAt)}`
+              : 'Belum disinkronkan'}
         </Text>
         <Button label="Putuskan perangkat" onPress={props.onDisconnect} tone={tones.neutral} variant="outline" />
       </View>
 
-      <Pressable
-        onPress={props.onOpenDiagnostics}
-        hitSlop={10}
-        accessibilityRole="button"
-        style={styles.diagnosticsLink}
-      >
-        <Text style={styles.diagnosticsText}>Diagnostik</Text>
-      </Pressable>
+      {props.batteryNotice}
+      <AccountCard {...props} />
       <Footer />
     </ScrollView>
   );
@@ -370,10 +382,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  deviceName: { fontSize: 16, fontWeight: '700', color: colors.ink, marginTop: 2 },
+  deviceNameRow: { flexDirection: 'row', alignItems: 'center', marginTop: 2 },
+  onlineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#1f9d55', marginRight: 6 },
+  deviceName: { fontSize: 16, fontWeight: '700', color: colors.ink },
   deviceBattery: { fontSize: 13, color: colors.muted, marginTop: 2 },
-  diagnosticsLink: { alignSelf: 'center', marginTop: 4, paddingVertical: 4 },
-  diagnosticsText: { fontSize: 12, color: colors.faint, textDecorationLine: 'underline' },
+  syncStatus: { fontSize: 13, fontWeight: '700', color: colors.ink, marginTop: 6 },
   header: { flexDirection: 'row', alignItems: 'center' },
   headerTitle: { fontSize: 20, fontWeight: '800', color: colors.ink, marginLeft: 12 },
   lead: { fontSize: 14, color: colors.muted, lineHeight: 20, marginTop: 12, marginBottom: 8 },

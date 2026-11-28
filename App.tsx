@@ -643,6 +643,18 @@ export default function App() {
     await current?.close();
   };
 
+  /**
+   * Khusus development: lewati pindai/sambung BLE supaya tab UI bisa diperiksa
+   * tanpa band fisik - lihat tombol __DEV__ di welcome screen. client.current
+   * sengaja dibiarkan null; semua aksi yang butuh band (send, loadDays) sudah
+   * null-safe jadi tidak akan crash, hanya tidak melakukan apa-apa.
+   */
+  const previewUiOnly = () => {
+    setDeviceName('Mode pratinjau UI');
+    setBattery({ percent: 82, charging: false });
+    setPhase('connected');
+  };
+
   const renderConnected = () => {
     if (screen.name === 'detail') {
       return (
@@ -733,18 +745,16 @@ export default function App() {
           batteryNotice={backgroundSyncMatters ? <BatteryOptimizationNotice /> : null}
           deviceName={deviceName}
           battery={battery}
+          syncing={syncing}
+          lastSyncedAt={lastSyncedAt}
           onDisconnect={disconnect}
-          onOpenDiagnostics={() => setScreen({ name: 'diagnostics' })}
         />
       );
     }
     return (
       <Dashboard
-        deviceName={deviceName}
-        battery={battery}
         today={days[0] ?? null}
         syncing={syncing}
-        lastSyncedAt={lastSyncedAt}
         pressures={pressures}
         live={live}
         liveBpm={liveBpm}
@@ -794,6 +804,11 @@ export default function App() {
                   <Text style={styles.hint}>
                     Perangkat hanya bisa tersambung ke satu aplikasi. Tutup aplikasi pendamping lain lebih dulu.
                   </Text>
+                  {__DEV__ ? (
+                    <Pressable onPress={previewUiOnly} hitSlop={8} style={styles.devPreviewLink}>
+                      <Text style={styles.devPreviewText}>Lewati koneksi, pratinjau UI (dev)</Text>
+                    </Pressable>
+                  ) : null}
                 </View>
                 {devices.length > 0 ? <Text style={styles.listTitle}>Perangkat di sekitar</Text> : null}
               </>
@@ -849,6 +864,8 @@ const styles = StyleSheet.create({
   connecting: { alignItems: 'center', marginTop: 20 },
   connectingText: { color: colors.muted, marginTop: 8 },
   hint: { fontSize: 12, color: colors.muted, marginTop: 12, lineHeight: 17 },
+  devPreviewLink: { alignSelf: 'center', marginTop: 14, paddingVertical: 4 },
+  devPreviewText: { fontSize: 12, fontWeight: '700', color: colors.faint, textDecorationLine: 'underline' },
   listTitle: { fontSize: 13, fontWeight: '700', color: colors.muted, marginTop: 20, marginBottom: 4 },
   device: {
     flexDirection: 'row',

@@ -3,7 +3,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from './components';
 import type { IconName } from './metrics';
-import { colors } from './theme';
+import { brand, colors } from './theme';
 
 export type TabKey = 'home' | 'history' | 'account';
 
@@ -12,10 +12,6 @@ const TABS: { key: TabKey; label: string; icon: IconName }[] = [
   { key: 'history', label: 'Riwayat', icon: 'chart-line' },
   { key: 'account', label: 'Akun', icon: 'account-circle-outline' },
 ];
-
-// Brand OrbitSehat: mint untuk aksen, navy untuk teks di atas mint.
-const MINT = '#91FAD3';
-const NAVY = '#1F3A5F';
 
 /**
  * Navigasi bawah 3 tab (Beranda/Riwayat/Akun) - lihat renderConnected() di App.tsx.
@@ -32,7 +28,7 @@ export function TabBar(props: { active: TabKey; onChange: (tab: TabKey) => void 
       <View style={styles.bar}>
         {TABS.map((tab) => {
           const active = tab.key === props.active;
-          const color = active ? NAVY : MINT;
+          const color = brand.navy;
           return (
             <Pressable
               key={tab.key}
@@ -58,27 +54,41 @@ const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: 20, right: 20 },
   bar: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(255, 255, 255, 0.86)',
+    // Gradasi putih tipis (bukan warna rata) buat kesan kaca - opacity sengaja tidak
+    // terlalu tinggi supaya tidak terlihat seperti warna solid.
+    backgroundColor: 'rgba(255, 255, 255, 0.72)',
+    backgroundImage: 'linear-gradient(160deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.6) 100%)',
     borderRadius: 32,
     borderWidth: 1,
     borderColor: '#ffffffb3',
-    paddingVertical: 8,
-    paddingHorizontal: 6,
+    // Sama persis dengan paddingHorizontal supaya margin tombol pertama/terakhir ke
+    // pinggir capsule sama dengan margin atas-bawah.
+    paddingVertical: 5,
+    paddingHorizontal: 5,
     shadowColor: colors.ink,
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.16,
     shadowRadius: 20,
     elevation: 10,
   },
-  item: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  // flex:1 pada 3 item yang sama membagi lebar bar jadi persis 1/3 tiap tombol.
+  item: { flex: 1, justifyContent: 'center' },
   itemInner: {
+    // width 100% (bukan hug-content) supaya pill tombol aktif selalu selebar
+    // 1/3 bar, sama seperti tombol non-aktif - bukan cuma selebar teks/ikonnya.
+    width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 3,
-    paddingHorizontal: 7,
+    // paddingVertical dinaikkan dari versi sebelumnya supaya tinggi capsule
+    // bertambah ~20% secara keseluruhan.
+    paddingVertical: 6,
+    paddingHorizontal: 16,
     borderRadius: 999,
+    // Tanpa ini, Android kadang "lupa" membulatkan sudut begitu backgroundColor
+    // berubah (mis. pindah tab) dan baliknya jadi kotak - lihat laporan bug.
+    overflow: 'hidden',
   },
-  itemInnerActive: { backgroundColor: MINT },
+  itemInnerActive: { backgroundColor: brand.mint },
   label: { fontSize: 11, fontWeight: '600', marginTop: 2 },
   labelActive: { fontWeight: '800' },
 });
