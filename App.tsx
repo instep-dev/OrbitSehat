@@ -12,6 +12,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import {
   Cmd,
@@ -758,6 +759,7 @@ export default function App() {
   };
 
   return (
+    <SafeAreaProvider>
     <View style={styles.screen}>
       <StatusBar style="dark" />
       {message ? <Text style={styles.message}>{message}</Text> : null}
@@ -820,6 +822,7 @@ export default function App() {
         </View>
       )}
     </View>
+    </SafeAreaProvider>
   );
 }
 

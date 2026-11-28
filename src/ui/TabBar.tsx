@@ -1,4 +1,5 @@
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from './components';
 import type { IconName } from './metrics';
@@ -16,8 +17,11 @@ const ACTIVE_COLOR = '#1c6dd0';
 
 /** Navigasi bawah 3 tab (Beranda/Riwayat/Akun) - lihat renderConnected() di App.tsx. */
 export function TabBar(props: { active: TabKey; onChange: (tab: TabKey) => void }) {
+  // Jarak dari tombol/gesture bar sistem Android (dan home indicator iOS), supaya
+  // label tab tidak tertumpuk navigasi sistem - lihat juga SafeAreaProvider di App.tsx.
+  const insets = useSafeAreaInsets();
   return (
-    <View style={styles.bar}>
+    <View style={[styles.bar, { paddingBottom: insets.bottom + 10 }]}>
       {TABS.map((tab) => {
         const active = tab.key === props.active;
         const color = active ? ACTIVE_COLOR : colors.faint;
@@ -46,7 +50,6 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
     backgroundColor: colors.surface,
     paddingTop: 8,
-    paddingBottom: Platform.OS === 'ios' ? 24 : 10,
   },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   label: { fontSize: 11, fontWeight: '600', marginTop: 2 },
