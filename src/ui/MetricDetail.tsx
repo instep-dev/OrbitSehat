@@ -330,7 +330,7 @@ function Comparison(props: MetricDetailProps) {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 40 },
+  content: { padding: 16, paddingBottom: 110 },
   header: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
   title: { flex: 1, fontSize: 20, fontWeight: '800', color: colors.ink, marginLeft: 12 },
   titleNoBack: { marginLeft: 0 },

@@ -14,44 +14,70 @@ const TABS: { key: TabKey; label: string; icon: IconName }[] = [
 ];
 
 const ACTIVE_COLOR = '#1c6dd0';
+const ACTIVE_PILL = '#e3edfc';
 
-/** Navigasi bawah 3 tab (Beranda/Riwayat/Akun) - lihat renderConnected() di App.tsx. */
+/**
+ * Navigasi bawah 3 tab (Beranda/Riwayat/Akun) - lihat renderConnected() di App.tsx.
+ * Melayang (capsule) di atas konten, bukan menempel penuh di tepi layar, jadi
+ * posisinya absolute dan kontennya di bawahnya butuh paddingBottom ekstra supaya
+ * tidak tertutup - lihat styles.content di Dashboard/Account/MetricDetail.
+ */
 export function TabBar(props: { active: TabKey; onChange: (tab: TabKey) => void }) {
   // Jarak dari tombol/gesture bar sistem Android (dan home indicator iOS), supaya
-  // label tab tidak tertumpuk navigasi sistem - lihat juga SafeAreaProvider di App.tsx.
+  // capsule tidak tertumpuk navigasi sistem - lihat juga SafeAreaProvider di App.tsx.
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.bar, { paddingBottom: insets.bottom + 10 }]}>
-      {TABS.map((tab) => {
-        const active = tab.key === props.active;
-        const color = active ? ACTIVE_COLOR : colors.faint;
-        return (
-          <Pressable
-            key={tab.key}
-            onPress={() => props.onChange(tab.key)}
-            accessibilityRole="button"
-            accessibilityLabel={tab.label}
-            accessibilityState={{ selected: active }}
-            style={styles.item}
-          >
-            <Icon name={tab.icon} size={24} color={color} />
-            <Text style={[styles.label, { color }, active && styles.labelActive]}>{tab.label}</Text>
-          </Pressable>
-        );
-      })}
+    <View style={[styles.wrap, { bottom: insets.bottom + 14 }]} pointerEvents="box-none">
+      <View style={styles.bar}>
+        {TABS.map((tab) => {
+          const active = tab.key === props.active;
+          const color = active ? ACTIVE_COLOR : colors.faint;
+          return (
+            <Pressable
+              key={tab.key}
+              onPress={() => props.onChange(tab.key)}
+              accessibilityRole="button"
+              accessibilityLabel={tab.label}
+              accessibilityState={{ selected: active }}
+              style={styles.item}
+            >
+              <View style={[styles.itemInner, active && styles.itemInnerActive]}>
+                <Icon name={tab.icon} size={22} color={color} />
+                <Text style={[styles.label, { color }, active && styles.labelActive]}>{tab.label}</Text>
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  wrap: { position: 'absolute', left: 20, right: 20 },
   bar: {
     flexDirection: 'row',
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    backgroundColor: colors.surface,
-    paddingTop: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.86)',
+    borderRadius: 32,
+    borderWidth: 1,
+    borderColor: '#ffffffb3',
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    shadowColor: colors.ink,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.16,
+    shadowRadius: 20,
+    elevation: 10,
   },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  itemInner: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 14,
+    borderRadius: 22,
+  },
+  itemInnerActive: { backgroundColor: ACTIVE_PILL },
   label: { fontSize: 11, fontWeight: '600', marginTop: 2 },
   labelActive: { fontWeight: '800' },
 });

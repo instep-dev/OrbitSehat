@@ -208,7 +208,7 @@ export function Dashboard(props: DashboardProps) {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 40 },
+  content: { padding: 16, paddingBottom: 110 },
   hero: { borderRadius: 24, padding: 20, marginBottom: 14, borderWidth: 1, borderColor: colors.border },
   greeting: { fontSize: 26, fontWeight: '800', color: colors.ink },
   heroDate: { fontSize: 14, color: colors.muted, marginTop: 2 },

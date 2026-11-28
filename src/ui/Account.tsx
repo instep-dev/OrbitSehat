@@ -359,7 +359,7 @@ export function AccountScreen(props: AccountScreenProps) {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 40 },
+  content: { padding: 16, paddingBottom: 110 },
   screenTitle: { fontSize: 22, fontWeight: '800', color: colors.ink, marginBottom: 14 },
   deviceCard: {
     backgroundColor: colors.surface,
