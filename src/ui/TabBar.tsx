@@ -13,8 +13,9 @@ const TABS: { key: TabKey; label: string; icon: IconName }[] = [
   { key: 'account', label: 'Akun', icon: 'account-circle-outline' },
 ];
 
-const ACTIVE_COLOR = '#1c6dd0';
-const ACTIVE_PILL = '#e3edfc';
+// Brand OrbitSehat: mint untuk aksen, navy untuk teks di atas mint.
+const MINT = '#91FAD3';
+const NAVY = '#1F3A5F';
 
 /**
  * Navigasi bawah 3 tab (Beranda/Riwayat/Akun) - lihat renderConnected() di App.tsx.
@@ -31,7 +32,7 @@ export function TabBar(props: { active: TabKey; onChange: (tab: TabKey) => void 
       <View style={styles.bar}>
         {TABS.map((tab) => {
           const active = tab.key === props.active;
-          const color = active ? ACTIVE_COLOR : colors.faint;
+          const color = active ? NAVY : MINT;
           return (
             <Pressable
               key={tab.key}
@@ -73,11 +74,11 @@ const styles = StyleSheet.create({
   itemInner: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 6,
-    paddingHorizontal: 14,
-    borderRadius: 22,
+    paddingVertical: 3,
+    paddingHorizontal: 7,
+    borderRadius: 999,
   },
-  itemInnerActive: { backgroundColor: ACTIVE_PILL },
+  itemInnerActive: { backgroundColor: MINT },
   label: { fontSize: 11, fontWeight: '600', marginTop: 2 },
   labelActive: { fontWeight: '800' },
 });
