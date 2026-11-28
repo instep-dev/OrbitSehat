@@ -54,7 +54,8 @@ export interface MetricDetailProps {
   liveBpm: number | null;
   liveValue: number | null;
   pressures: PressureEstimate[];
-  onBack: () => void;
+  /** Tanpa ini, panah kembali di header disembunyikan - dipakai saat tampil di dalam tab Riwayat. */
+  onBack?: () => void;
   onSelectDay: (dayOffset: number) => void;
   onLoadWeek: () => Promise<void>;
   onMeasure: (kind: Exclude<LiveMeasurement, null>) => void;
@@ -77,10 +78,12 @@ export function MetricDetail(props: MetricDetailProps) {
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <View style={styles.header}>
-        <Pressable onPress={props.onBack} hitSlop={12} accessibilityRole="button" accessibilityLabel="Kembali">
-          <Icon name="arrow-left" size={26} color={colors.ink} />
-        </Pressable>
-        <Text style={styles.title}>{metric.title}</Text>
+        {props.onBack ? (
+          <Pressable onPress={props.onBack} hitSlop={12} accessibilityRole="button" accessibilityLabel="Kembali">
+            <Icon name="arrow-left" size={26} color={colors.ink} />
+          </Pressable>
+        ) : null}
+        <Text style={[styles.title, !props.onBack && styles.titleNoBack]}>{metric.title}</Text>
         <Icon name={metric.icon} size={26} color={tone.accent} />
       </View>
 
@@ -330,6 +333,7 @@ const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 40 },
   header: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
   title: { flex: 1, fontSize: 20, fontWeight: '800', color: colors.ink, marginLeft: 12 },
+  titleNoBack: { marginLeft: 0 },
   days: { marginBottom: 14, flexGrow: 0 },
   loading: { flexDirection: 'row', alignItems: 'center', paddingVertical: 18 },
   loadingText: { marginLeft: 10, color: colors.muted, fontSize: 13 },

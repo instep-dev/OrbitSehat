@@ -1,9 +1,11 @@
 import notifee from '@notifee/react-native';
+import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { FORGOT_PASSWORD_URL, type Session, type SyncStatus } from '../api/client';
-import { Button, Card, Icon, Subtitle } from './components';
+import type { Battery } from '../domain/Battery';
+import { Button, Card, Footer, Icon, Subtitle } from './components';
 import { pad } from './metrics';
 import { colors, tones } from './theme';
 
@@ -317,8 +319,61 @@ export function AccountCard(props: AccountCardProps) {
   );
 }
 
+export interface AccountScreenProps extends AccountCardProps {
+  deviceName: string;
+  battery: Battery | null;
+  /** Ajakan menonaktifkan optimisasi baterai, lihat BatteryOptimizationNotice. */
+  batteryNotice?: ReactNode;
+  onDisconnect: () => void;
+  onOpenDiagnostics: () => void;
+}
+
+/** Tab "Akun": status EpicSehat, perangkat tersambung, dan pintu ke diagnostik. */
+export function AccountScreen(props: AccountScreenProps) {
+  return (
+    <ScrollView contentContainerStyle={styles.content}>
+      <Text style={styles.screenTitle}>Akun & Perangkat</Text>
+      {props.batteryNotice}
+      <AccountCard {...props} />
+
+      <View style={styles.deviceCard}>
+        <Text style={styles.label}>Perangkat tersambung</Text>
+        <Text style={styles.deviceName}>{props.deviceName}</Text>
+        <Text style={styles.deviceBattery}>
+          Baterai {props.battery ? `${props.battery.percent}%${props.battery.charging ? ' (mengisi)' : ''}` : '...'}
+        </Text>
+        <Button label="Putuskan perangkat" onPress={props.onDisconnect} tone={tones.neutral} variant="outline" />
+      </View>
+
+      <Pressable
+        onPress={props.onOpenDiagnostics}
+        hitSlop={10}
+        accessibilityRole="button"
+        style={styles.diagnosticsLink}
+      >
+        <Text style={styles.diagnosticsText}>Diagnostik</Text>
+      </Pressable>
+      <Footer />
+    </ScrollView>
+  );
+}
+
 const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 40 },
+  screenTitle: { fontSize: 22, fontWeight: '800', color: colors.ink, marginBottom: 14 },
+  deviceCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 20,
+    padding: 18,
+    marginTop: 4,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  deviceName: { fontSize: 16, fontWeight: '700', color: colors.ink, marginTop: 2 },
+  deviceBattery: { fontSize: 13, color: colors.muted, marginTop: 2 },
+  diagnosticsLink: { alignSelf: 'center', marginTop: 4, paddingVertical: 4 },
+  diagnosticsText: { fontSize: 12, color: colors.faint, textDecorationLine: 'underline' },
   header: { flexDirection: 'row', alignItems: 'center' },
   headerTitle: { fontSize: 20, fontWeight: '800', color: colors.ink, marginLeft: 12 },
   lead: { fontSize: 14, color: colors.muted, lineHeight: 20, marginTop: 12, marginBottom: 8 },

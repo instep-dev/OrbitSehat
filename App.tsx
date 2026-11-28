@@ -28,7 +28,13 @@ import {
 import { detectBandType, getAdapter, listAdapters } from './src/bands/registry';
 import { AirfitBandClient } from './src/bands/airfit/transport';
 import type { BandSession, BandType } from './src/bands/types';
-import { liveMeasureStart, liveMeasureStop, parseLiveMeasure, type LiveMetricKind } from './src/bands/fitband-a';
+import {
+  liveMeasureStart,
+  liveMeasureStop,
+  parseLiveMeasure,
+  setTimeRequest as fitbandSetTimeRequest,
+  type LiveMetricKind,
+} from './src/bands/fitband-a';
 import { FitBandATransport } from './src/bands/fitband-a/transport';
 import { isBluetoothOn, requestBluetoothPermissions, startScan, stopScan } from './src/ble/core';
 import { ApiError, getStatus, grantConsent, login, uploadDay, type Session, type SyncStatus } from './src/api/client';
@@ -39,16 +45,20 @@ import { loadDevice, saveDevice } from './src/storage/appState';
 import { buildSyncPayload, type SyncPayload } from './src/sync/payload';
 import { syncDay, type DaySnapshot } from './src/sync/syncDay';
 import { DayUploader } from './src/sync/uploader';
-import { AccountCard, BatteryOptimizationNotice, ConsentScreen, LoginScreen } from './src/ui/Account';
+import { AccountScreen, BatteryOptimizationNotice, ConsentScreen, LoginScreen } from './src/ui/Account';
 import { Button, Footer, Icon } from './src/ui/components';
 import { Dashboard, type LiveMeasurement, type PressureEstimate } from './src/ui/Dashboard';
+import { HistoryScreen } from './src/ui/History';
 import { MetricDetail, WEEK_DAYS } from './src/ui/MetricDetail';
 import type { MetricKey } from './src/ui/metrics';
 import { colors, heroGradient } from './src/ui/theme';
+import { TabBar, type TabKey } from './src/ui/TabBar';
 
 type Phase = 'idle' | 'scanning' | 'connecting' | 'connected';
+// Layar yang menutupi tab bar sepenuhnya; 'tabs' menampilkan Beranda/Riwayat/Akun
+// lewat TabBar - lihat renderConnected() dan activeTab di bawah.
 type Screen =
-  | { name: 'home' }
+  | { name: 'tabs' }
   | { name: 'detail'; metric: MetricKey }
   | { name: 'diagnostics' }
   | { name: 'login' }
@@ -86,7 +96,8 @@ const measurableMetricsFor = (bandType: BandType | null): MetricKey[] => {
 
 export default function App() {
   const [phase, setPhase] = useState<Phase>('idle');
-  const [screen, setScreen] = useState<Screen>({ name: 'home' });
+  const [screen, setScreen] = useState<Screen>({ name: 'tabs' });
+  const [activeTab, setActiveTab] = useState<TabKey>('home');
   const [devices, setDevices] = useState<ScannedDevice[]>([]);
   const [deviceName, setDeviceName] = useState('');
   const [battery, setBattery] = useState<Battery | null>(null);
@@ -242,7 +253,8 @@ export default function App() {
     syncingRef.current = false;
     setLiveState(null);
     setPhase('idle');
-    setScreen({ name: 'home' });
+    setScreen({ name: 'tabs' });
+    setActiveTab('home');
     setBattery(null);
     setLiveBpm(null);
     setLiveValue(null);
@@ -306,16 +318,23 @@ export default function App() {
    */
   const backgroundSyncMatters = !!session && !!syncStatus?.consentGranted && syncStatus.syncEnabled;
 
-  // Tombol kembali Android: dari detail/diagnostik kembali ke beranda, bukan menutup aplikasi.
+  // Tombol kembali Android: dari detail/diagnostik/login/consent kembali ke tab
+  // semula; dari tab lain kembali ke tab Beranda dulu, baru menutup aplikasi.
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (screen.name === 'home') return false;
-      setScreen({ name: 'home' });
-      setDayOffset(0);
-      return true;
+      if (screen.name !== 'tabs') {
+        setScreen({ name: 'tabs' });
+        setDayOffset(0);
+        return true;
+      }
+      if (activeTab !== 'home') {
+        setActiveTab('home');
+        return true;
+      }
+      return false;
     });
     return () => subscription.remove();
-  }, [screen.name]);
+  }, [screen.name, activeTab]);
 
   const scan = async () => {
     setMessage('');
@@ -442,7 +461,7 @@ export default function App() {
       uploader.current.reset();
       const status = await refreshStatus();
       // Belum ada persetujuan: langsung tawarkan, karena tanpa itu tidak ada data yang dikirim.
-      setScreen(status && !status.consentGranted ? { name: 'consent' } : { name: 'home' });
+      setScreen(status && !status.consentGranted ? { name: 'consent' } : { name: 'tabs' });
       await pushToEpicSehat();
     } catch (error) {
       setAccountError(errorText(error));
@@ -459,11 +478,11 @@ export default function App() {
     try {
       await grantConsent(current.accessToken);
       await refreshStatus();
-      setScreen({ name: 'home' });
+      setScreen({ name: 'tabs' });
       await pushToEpicSehat();
     } catch (error) {
       await handleApiError(error);
-      if (!sessionRef.current) setScreen({ name: 'home' });
+      if (!sessionRef.current) setScreen({ name: 'tabs' });
     } finally {
       setAccountBusy(false);
     }
@@ -488,7 +507,7 @@ export default function App() {
     );
 
   const goHome = () => {
-    setScreen({ name: 'home' });
+    setScreen({ name: 'tabs' });
     setDayOffset(0);
   };
 
@@ -600,6 +619,17 @@ export default function App() {
         }
         await send('baterai', batteryRequest());
       }
+      if (bandType === 'fitband-a' && session.raw instanceof FitBandATransport) {
+        // Setel jam perangkat lebih dulu, sama seperti AirFit - band ini tidak
+        // membalas permintaan ini (fire-and-forget, dikonfirmasi lewat probe
+        // nyata), jadi tidak ada balasan yang ditunggu.
+        await send('setel jam', fitbandSetTimeRequest(new Date()));
+        try {
+          setBattery(await session.raw.readBattery());
+        } catch (error) {
+          addLog(`Gagal baca baterai: ${(error as Error).message}`);
+        }
+      }
       await loadDays([0], true, false);
     } catch (error) {
       resetToIdle(`Gagal tersambung: ${(error as Error).message}`);
@@ -659,25 +689,56 @@ export default function App() {
       return <ConsentScreen busy={accountBusy} error={accountError} onAgree={agreeConsent} onBack={goHome} />;
     }
     return (
+      <View style={styles.tabScreen}>
+        <View style={styles.tabContent}>{renderTab()}</View>
+        <TabBar active={activeTab} onChange={setActiveTab} />
+      </View>
+    );
+  };
+
+  const renderTab = () => {
+    if (activeTab === 'history') {
+      return (
+        <HistoryScreen
+          days={days}
+          dayOffset={dayOffset}
+          syncing={syncing}
+          weekProgress={weekProgress}
+          live={live}
+          liveBpm={liveBpm}
+          liveValue={liveValue}
+          pressures={pressures}
+          onSelectDay={selectDay}
+          onLoadWeek={loadWeek}
+          onMeasure={startMeasure}
+          onStopMeasure={stopMeasure}
+        />
+      );
+    }
+    if (activeTab === 'account') {
+      return (
+        <AccountScreen
+          ready={sessionReady}
+          session={session}
+          status={syncStatus}
+          uploading={uploading}
+          lastUploadedAt={lastUploadedAt}
+          error={accountError}
+          onLogin={() => openAccountScreen('login')}
+          onConsent={() => openAccountScreen('consent')}
+          onRetry={() => void refreshStatus()}
+          onUpload={() => void loadDays([0], true, false)}
+          onLogout={() => void signOut(null)}
+          batteryNotice={backgroundSyncMatters ? <BatteryOptimizationNotice /> : null}
+          deviceName={deviceName}
+          battery={battery}
+          onDisconnect={disconnect}
+          onOpenDiagnostics={() => setScreen({ name: 'diagnostics' })}
+        />
+      );
+    }
+    return (
       <Dashboard
-        account={
-          <>
-            {backgroundSyncMatters ? <BatteryOptimizationNotice /> : null}
-            <AccountCard
-              ready={sessionReady}
-              session={session}
-              status={syncStatus}
-              uploading={uploading}
-              lastUploadedAt={lastUploadedAt}
-              error={accountError}
-              onLogin={() => openAccountScreen('login')}
-              onConsent={() => openAccountScreen('consent')}
-              onRetry={() => void refreshStatus()}
-              onUpload={() => void loadDays([0], true, false)}
-              onLogout={() => void signOut(null)}
-            />
-          </>
-        }
         deviceName={deviceName}
         battery={battery}
         today={days[0] ?? null}
@@ -692,8 +753,6 @@ export default function App() {
         onStopMeasure={stopMeasure}
         onRefresh={() => loadDays([0], true, false)}
         onOpenMetric={(metric) => setScreen({ name: 'detail', metric })}
-        onOpenDiagnostics={() => setScreen({ name: 'diagnostics' })}
-        onDisconnect={disconnect}
       />
     );
   };
@@ -770,6 +829,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
     paddingTop: Platform.OS === 'android' ? (NativeStatusBar.currentHeight ?? 0) : 44,
   },
+  tabScreen: { flex: 1 },
+  tabContent: { flex: 1 },
   message: {
     backgroundColor: colors.dangerSurface,
     color: colors.danger,

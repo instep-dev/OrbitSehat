@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
-import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { Battery } from '../domain/Battery';
 import type { DaySnapshot } from '../sync/syncDay';
-import { BigValue, Button, Card, Footer, Subtitle } from './components';
+import { BigValue, Button, Card, Subtitle } from './components';
 import {
   HOME_ORDER,
   METRICS,
@@ -19,7 +19,7 @@ import {
   summarize,
   type MetricKey,
 } from './metrics';
-import { colors, heroGradient, tones } from './theme';
+import { colors, heroGradient } from './theme';
 
 export type LiveMeasurement = 'heart' | 'pressure' | 'hrv' | 'spo2' | 'stress' | null;
 
@@ -48,10 +48,6 @@ export interface DashboardProps {
   onStopMeasure: () => void;
   onRefresh: () => void;
   onOpenMetric: (metric: MetricKey) => void;
-  onOpenDiagnostics: () => void;
-  onDisconnect: () => void;
-  /** Kartu akun EpicSehat, tampil tepat di bawah hero. */
-  account?: ReactNode;
 }
 
 function greeting(): string {
@@ -151,8 +147,6 @@ export function Dashboard(props: DashboardProps) {
         <Text style={styles.syncHint}>Tarik ke bawah untuk memperbarui</Text>
       </View>
 
-      {props.account}
-
       {HOME_ORDER.map((key) => {
         const metric = METRICS[key];
         let content = cardContent(key, props.today, props.pressures);
@@ -209,17 +203,6 @@ export function Dashboard(props: DashboardProps) {
           </Card>
         );
       })}
-
-      <Button label="Putuskan perangkat" onPress={props.onDisconnect} tone={tones.neutral} variant="outline" />
-      <Pressable
-        onPress={props.onOpenDiagnostics}
-        hitSlop={10}
-        accessibilityRole="button"
-        style={styles.diagnosticsLink}
-      >
-        <Text style={styles.diagnosticsText}>Diagnostik</Text>
-      </Pressable>
-      <Footer />
     </ScrollView>
   );
 }
@@ -245,6 +228,4 @@ const styles = StyleSheet.create({
   heroImage: { width: '100%', height: 150, marginTop: 8 },
   syncStatus: { fontSize: 13, fontWeight: '700', color: colors.ink, marginTop: 8 },
   syncHint: { fontSize: 12, fontWeight: '400', color: colors.muted, marginTop: 2 },
-  diagnosticsLink: { alignSelf: 'center', marginTop: 12, paddingVertical: 4 },
-  diagnosticsText: { fontSize: 12, color: colors.faint, textDecorationLine: 'underline' },
 });
