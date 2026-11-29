@@ -1,9 +1,10 @@
 import { type Device, type Subscription } from 'react-native-ble-plx';
 
+import type { Battery } from '../../domain/Battery';
 import { fromBase64, toBase64 } from '../../ble/bytes';
 import { acquireConnection, manager, releaseConnection } from '../../ble/core';
 import { parseFrame, type Frame } from './frame';
-import { CHAR_NOTIFY_RESPONSE, CHAR_WRITE, DATA_SERVICE } from './uuids';
+import { BATTERY_LEVEL_CHAR, BATTERY_SERVICE, CHAR_NOTIFY_RESPONSE, CHAR_WRITE, DATA_SERVICE } from './uuids';
 
 type FrameListener = (frame: Frame) => void;
 
@@ -58,6 +59,13 @@ export class FitBandATransport {
 
   async send(frame: Uint8Array): Promise<void> {
     await this.device.writeCharacteristicWithoutResponseForService(DATA_SERVICE, CHAR_WRITE, toBase64(frame));
+  }
+
+  /** Battery Service standar BLE - lihat catatan di uuids.ts soal kenapa `charging` selalu false. */
+  async readBattery(): Promise<Battery> {
+    const characteristic = await this.device.readCharacteristicForService(BATTERY_SERVICE, BATTERY_LEVEL_CHAR);
+    const value = characteristic.value ? fromBase64(characteristic.value) : null;
+    return { percent: value && value.length > 0 ? value[0] : 0, charging: false };
   }
 
   /** Kirim satu perintah, kembalikan balasan pertama yang cmdType/cmd-nya cocok, atau null kalau timeout. */
