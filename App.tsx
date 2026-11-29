@@ -37,12 +37,25 @@ import {
   type LiveMetricKind,
 } from './src/bands/fitband-a';
 import { FitBandATransport } from './src/bands/fitband-a/transport';
+import {
+  Opcode as VeepooOpcode,
+  bloodPressureStart as veepooBloodPressureStart,
+  bloodPressureStop as veepooBloodPressureStop,
+  defaultsToEnable,
+  liveHeartRateStart as veepooLiveHeartRateStart,
+  liveHeartRateStop as veepooLiveHeartRateStop,
+  parseBloodPressure as parseVeepooBloodPressure,
+  parseLiveHeartRate as parseVeepooLiveHeartRate,
+  type AutoMeasureItem,
+  type AutoMeasureStates,
+} from './src/bands/veepoo';
+import { VeepooTransport } from './src/bands/veepoo/transport';
 import { isBluetoothOn, requestBluetoothPermissions, startScan, stopScan } from './src/ble/core';
 import { ApiError, getStatus, grantConsent, login, uploadDay, type Session, type SyncStatus } from './src/api/client';
 import type { Battery } from './src/domain/Battery';
 import { clearSession, loadSession, saveSession } from './src/api/sessionStore';
 import { registerBackgroundSyncTask } from './src/background/task';
-import { loadDevice, saveDevice } from './src/storage/appState';
+import { hasAppliedAutoMeasureDefaults, loadDevice, markAutoMeasureDefaultsApplied, saveDevice } from './src/storage/appState';
 import { buildSyncPayload, type SyncPayload } from './src/sync/payload';
 import { syncDay, type DaySnapshot } from './src/sync/syncDay';
 import { DayUploader } from './src/sync/uploader';
@@ -92,8 +105,22 @@ const isFitbandLiveKind = (kind: Exclude<LiveMeasurement, null>): kind is LiveMe
 const measurableMetricsFor = (bandType: BandType | null): MetricKey[] => {
   if (bandType === 'airfit') return ['heart', 'pressure'];
   if (bandType === 'fitband-a') return ['hrv', 'spo2', 'stress'];
+  if (bandType === 'veepoo') return ['heart', 'pressure'];
   return [];
 };
+
+const AUTO_MEASURE_LABEL: Record<AutoMeasureItem, string> = { hrv: 'HRV', stress: 'stres', spo2: 'SpO2' };
+
+const BLOOD_PRESSURE_ERRORS = {
+  wearOff: 'Band belum terpasang di pergelangan. Pasang rapat lalu coba lagi.',
+  charging: 'Band sedang mengisi daya. Lepas dari pengisi daya lalu coba lagi.',
+  lowBattery: 'Baterai band terlalu lemah untuk mengukur tekanan darah. Isi daya dulu.',
+  busy: 'Band sedang sibuk mengukur hal lain. Coba lagi sebentar lagi.',
+} as const;
+
+/** Detak jantung dan tekanan darah live AirFit Pro memakai perintah Veepoo sendiri (D0 dan 90), bukan perintah realtime AirFit. */
+const isVeepooLive = (session: BandSession | null, kind: Exclude<LiveMeasurement, null>) =>
+  (kind === 'heart' || kind === 'pressure') && session?.type === 'veepoo';
 
 export default function App() {
   const [phase, setPhase] = useState<Phase>('idle');
@@ -115,6 +142,9 @@ export default function App() {
   const [liveValue, setLiveValue] = useState<number | null>(null);
   const [connectedBandType, setConnectedBandType] = useState<BandType | null>(null);
   const [pressures, setPressures] = useState<PressureEstimate[]>([]);
+  // Saklar pengukuran otomatis di band (khusus AirFit Pro); null = belum dibaca.
+  const [autoMeasure, setAutoMeasure] = useState<AutoMeasureStates | null>(null);
+  const [autoMeasureBusy, setAutoMeasureBusy] = useState(false);
   // Akun Portal Pasien EpicSehat dan keadaan pengiriman data.
   const [sessionReady, setSessionReady] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
@@ -261,6 +291,8 @@ export default function App() {
     setLiveValue(null);
     setConnectedBandType(null);
     setPressures([]);
+    setAutoMeasure(null);
+    setAutoMeasureBusy(false);
     setSyncing(false);
     setWeekProgress(null);
     setDays({});
@@ -374,13 +406,19 @@ export default function App() {
     }, SCAN_SECONDS * 1000);
   };
 
-  // Baterai, diagnostik, dan pengiriman perintah mentah: AirFit dan Fit Band
-  // Type-A punya transport berbeda tapi keduanya menyediakan send() yang sama
-  // bentuknya - lihat catatan di connect() di bawah soal apa yang masih
-  // AirFit-only (baterai, diagnostik paket, ukur detak jantung/tekanan darah).
+  // Baterai, diagnostik, dan pengiriman perintah mentah: AirFit, Fit Band
+  // Type-A, dan AirFit Pro (Veepoo) punya transport berbeda tapi semuanya
+  // menyediakan send() yang sama bentuknya - lihat catatan di connect() di
+  // bawah soal fitur mana yang aktif untuk band mana.
   const send = async (label: string, frame: Uint8Array) => {
     const transport = client.current?.raw;
-    if (!(transport instanceof AirfitBandClient) && !(transport instanceof FitBandATransport)) return;
+    if (
+      !(transport instanceof AirfitBandClient) &&
+      !(transport instanceof FitBandATransport) &&
+      !(transport instanceof VeepooTransport)
+    ) {
+      return;
+    }
     addLog(`-> ${toHex(frame)}  ${label}`);
     try {
       await transport.send(frame);
@@ -398,6 +436,8 @@ export default function App() {
     setLiveState(null);
     if (isFitbandLiveKind(kind)) {
       await send('stop pengukuran', liveMeasureStop(kind));
+    } else if (isVeepooLive(client.current, kind)) {
+      await send('stop pengukuran', kind === 'heart' ? veepooLiveHeartRateStop() : veepooBloodPressureStop());
     } else {
       await send('stop pengukuran', realtimeStop(realtimeTypeOf(kind)));
     }
@@ -411,6 +451,9 @@ export default function App() {
     setLiveState(kind);
     if (isFitbandLiveKind(kind)) {
       await send(`mulai ukur ${kind}`, liveMeasureStart(kind));
+    } else if (isVeepooLive(client.current, kind)) {
+      if (kind === 'heart') await send('mulai detak jantung', veepooLiveHeartRateStart());
+      else await send('mulai tekanan darah', veepooBloodPressureStart());
     } else {
       await send(kind === 'heart' ? 'mulai detak jantung' : 'mulai tekanan darah', realtimeStart(realtimeTypeOf(kind)));
     }
@@ -419,6 +462,78 @@ export default function App() {
       else if (kind === 'pressure') setMessage('Perangkat tidak memberi hasil tekanan darah. Coba lagi dengan tangan diam.');
       void stopMeasure();
     }, MEASURE_SECONDS[kind] * 1000);
+  };
+
+  /**
+   * Baca status pengukuran otomatis AirFit Pro dari band, dan bila `change`
+   * diberikan, ubah satu saklar lebih dulu. Band hanya melayani satu perintah
+   * sekaligus, jadi jalur sinkronisasi dikunci selama ini berjalan.
+   *
+   * `defaultsForDevice` = id perangkat yang baru tersambung: bila bawaan belum
+   * pernah diterapkan padanya, pengukuran otomatis yang masih mati (HRV, stres,
+   * SpO2) dinyalakan SEKALI - band lama (AirFit) juga mengukurnya tanpa diminta.
+   * Sesudahnya saklar di tab Akun yang menentukan; bawaan tidak diterapkan lagi.
+   */
+  const runAutoMeasure = async (
+    transport: VeepooTransport,
+    change?: { item: AutoMeasureItem; enabled: boolean },
+    defaultsForDevice?: string,
+  ) => {
+    syncingRef.current = true;
+    setAutoMeasureBusy(true);
+    try {
+      if (change) {
+        try {
+          await transport.setAutoMeasure(change.item, change.enabled);
+        } catch (error) {
+          setMessage(`Gagal mengubah pengaturan: ${errorText(error)}`);
+        }
+      }
+      try {
+        let states = await transport.readAutoMeasure();
+        if (defaultsForDevice && !(await hasAppliedAutoMeasureDefaults(defaultsForDevice))) {
+          const toEnable = defaultsToEnable(states);
+          if (toEnable) {
+            let allOk = true;
+            for (const item of toEnable) {
+              try {
+                await transport.setAutoMeasure(item, true);
+              } catch (error) {
+                allOk = false;
+                addLog(`Gagal menyalakan pengukuran otomatis ${item}: ${errorText(error)}`);
+              }
+            }
+            // Penanda hanya dipasang bila semuanya berhasil - kalau ada yang gagal dicoba lagi di sambungan berikutnya.
+            if (allOk) await markAutoMeasureDefaultsApplied(defaultsForDevice);
+            if (toEnable.length > 0) {
+              states = await transport.readAutoMeasure();
+              if (allOk) {
+                setMessage(
+                  `Pengukuran otomatis ${toEnable.map((item) => AUTO_MEASURE_LABEL[item]).join(', ')} dinyalakan di band. Bisa dimatikan di tab Akun.`,
+                );
+              }
+            }
+          }
+        }
+        setAutoMeasure(states);
+      } catch (error) {
+        addLog(`Gagal membaca pengaturan otomatis: ${errorText(error)}`);
+      }
+    } finally {
+      syncingRef.current = false;
+      setAutoMeasureBusy(false);
+    }
+  };
+
+  const changeAutoMeasure = async (item: AutoMeasureItem, enabled: boolean) => {
+    const transport = client.current?.raw;
+    if (!(transport instanceof VeepooTransport)) return;
+    if (syncingRef.current || liveRef.current) {
+      setMessage('Tunggu sinkronisasi atau pengukuran selesai sebelum mengubah pengaturan.');
+      return;
+    }
+    setMessage('');
+    await runAutoMeasure(transport, { item, enabled });
   };
 
   /**
@@ -508,6 +623,10 @@ export default function App() {
     );
 
   const goHome = () => {
+    // Pengukuran langsung dimulai dari halaman detail; meninggalkannya
+    // membatalkan pengukuran supaya sensor band tidak terus menyala dan
+    // sinkronisasi tidak tertahan.
+    if (liveRef.current) void stopMeasure();
     setScreen({ name: 'tabs' });
     setDayOffset(0);
   };
@@ -602,6 +721,35 @@ export default function App() {
           void loadDays([0], true, false);
         });
       }
+      if (bandType === 'veepoo' && session.raw instanceof VeepooTransport) {
+        session.raw.onPacket((packet) => {
+          // Data 5 menit/tidur bisa ratusan paket per sinkron - tidak dicatat
+          // di diagnostik supaya log tidak tertimbun.
+          if (packet[0] !== VeepooOpcode.Origin && packet[0] !== VeepooOpcode.Sleep) addLog(`<- ${toHex(packet)}`);
+          if (liveRef.current === 'heart') {
+            const reading = parseVeepooLiveHeartRate(packet);
+            if (reading?.status === 'value') setLiveBpm(reading.bpm);
+            else if (reading?.status === 'notWorn') {
+              setMessage('Band belum terpasang di pergelangan. Pasang rapat lalu coba lagi.');
+              void stopMeasure();
+            }
+          } else if (liveRef.current === 'pressure') {
+            const reading = parseVeepooBloodPressure(packet);
+            if (reading?.status === 'value') {
+              const estimate = { systolic: reading.systolic, diastolic: reading.diastolic, takenAt: new Date() };
+              pressuresRef.current = [estimate, ...pressuresRef.current];
+              setPressures(pressuresRef.current);
+              void stopMeasure();
+              // Hasil manual belum ikut terbaca dari riwayat band (belum ada
+              // parser tekanan darah di data 5 menit), jadi langsung dikirim.
+              void pushToEpicSehat();
+            } else if (reading?.status === 'error') {
+              setMessage(BLOOD_PRESSURE_ERRORS[reading.reason]);
+              void stopMeasure();
+            }
+          }
+        });
+      }
       deviceRef.current = { id: found.id, name: found.name };
       // Dibaca layanan latar belakang (src/background/sync.ts) untuk menyambung
       // ulang sendiri tanpa memindai, termasuk saat aplikasi ini tidak terbuka.
@@ -631,7 +779,21 @@ export default function App() {
           addLog(`Gagal baca baterai: ${(error as Error).message}`);
         }
       }
+      if (bandType === 'veepoo' && session.raw instanceof VeepooTransport) {
+        // Jam band sudah disetel saat handshake password di dalam connect()
+        // (lihat VeepooTransport.confirmPassword) - di sini tinggal baterai.
+        addLog(`AirFit Pro #${session.raw.deviceNumber}, firmware ${session.raw.firmware}`);
+        try {
+          const reading = await session.raw.readBattery();
+          if (reading) setBattery(reading);
+        } catch (error) {
+          addLog(`Gagal baca baterai: ${(error as Error).message}`);
+        }
+      }
       await loadDays([0], true, false);
+      if (bandType === 'veepoo' && session.raw instanceof VeepooTransport) {
+        await runAutoMeasure(session.raw, undefined, found.id);
+      }
     } catch (error) {
       resetToIdle(`Gagal tersambung: ${(error as Error).message}`);
     }
@@ -669,6 +831,7 @@ export default function App() {
           liveBpm={liveBpm}
           liveValue={liveValue}
           pressures={pressures}
+          measurable={measurableMetricsFor(connectedBandType).includes(screen.metric)}
           onBack={goHome}
           onSelectDay={selectDay}
           onLoadWeek={loadWeek}
@@ -743,6 +906,16 @@ export default function App() {
           onUpload={() => void loadDays([0], true, false)}
           onLogout={() => void signOut(null)}
           batteryNotice={backgroundSyncMatters ? <BatteryOptimizationNotice /> : null}
+          autoMeasure={
+            connectedBandType === 'veepoo'
+              ? {
+                  states: autoMeasure,
+                  busy: autoMeasureBusy,
+                  locked: syncing || live !== null,
+                  onToggle: (item, enabled) => void changeAutoMeasure(item, enabled),
+                }
+              : undefined
+          }
           deviceName={deviceName}
           battery={battery}
           syncing={syncing}
@@ -759,11 +932,12 @@ export default function App() {
         live={live}
         liveBpm={liveBpm}
         liveValue={liveValue}
-        measurableMetrics={measurableMetricsFor(connectedBandType)}
-        onMeasure={startMeasure}
-        onStopMeasure={stopMeasure}
         onRefresh={() => loadDays([0], true, false)}
-        onOpenMetric={(metric) => setScreen({ name: 'detail', metric })}
+        onOpenMetric={(metric) => {
+          // dayOffset dipakai bersama tab Riwayat; tanpa tombol periode di halaman detail, pastikan yang tampil hari ini.
+          setDayOffset(0);
+          setScreen({ name: 'detail', metric });
+        }}
       />
     );
   };

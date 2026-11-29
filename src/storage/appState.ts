@@ -47,7 +47,7 @@ export async function loadDevice(): Promise<StoredDevice | null> {
     const name = (parsed as StoredDevice).name;
     const bandType = (parsed as StoredDevice).bandType;
     // Perangkat yang tersimpan sebelum dukungan band ganda tidak punya bandType - selalu AirFit saat itu.
-    const knownType = bandType === 'airfit' || bandType === 'fitband-a';
+    const knownType = bandType === 'airfit' || bandType === 'fitband-a' || bandType === 'veepoo';
     return {
       id: (parsed as StoredDevice).id,
       name: typeof name === 'string' ? name : '',
@@ -55,6 +55,40 @@ export async function loadDevice(): Promise<StoredDevice | null> {
     };
   } catch {
     return null;
+  }
+}
+
+const AUTO_MEASURE_DEFAULTS_KEY = 'orbitsehat_auto_measure_defaults_applied';
+
+async function loadAutoMeasureDefaultsApplied(): Promise<string[]> {
+  const raw = await AsyncStorage.getItem(AUTO_MEASURE_DEFAULTS_KEY);
+  if (!raw) return [];
+  const parsed: unknown = JSON.parse(raw);
+  return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+}
+
+/**
+ * Apakah pengukuran otomatis bawaan (HRV, stres, SpO2) sudah pernah dinyalakan
+ * untuk perangkat ini. Hanya sekali per perangkat supaya pilihan pengguna yang
+ * mematikannya (di aplikasi ini atau di G Band) tidak ditimpa lagi. Bila
+ * penyimpanan gagal dibaca dianggap SUDAH - lebih aman tidak mengubah band.
+ */
+export async function hasAppliedAutoMeasureDefaults(deviceId: string): Promise<boolean> {
+  try {
+    return (await loadAutoMeasureDefaultsApplied()).includes(deviceId);
+  } catch {
+    return true;
+  }
+}
+
+export async function markAutoMeasureDefaultsApplied(deviceId: string): Promise<void> {
+  try {
+    const applied = await loadAutoMeasureDefaultsApplied();
+    if (!applied.includes(deviceId)) {
+      await AsyncStorage.setItem(AUTO_MEASURE_DEFAULTS_KEY, JSON.stringify([...applied, deviceId]));
+    }
+  } catch {
+    // Gagal menyimpan penanda hanya berarti bawaan diterapkan lagi di sambungan berikutnya; tidak fatal.
   }
 }
 

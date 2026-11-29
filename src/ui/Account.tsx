@@ -5,6 +5,7 @@ import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 
 import { FORGOT_PASSWORD_URL, type Session, type SyncStatus } from '../api/client';
 import type { Battery } from '../domain/Battery';
+import { AutoMeasureCard, type AutoMeasureCardProps } from './AutoMeasureCard';
 import { Button, Card, Footer, Icon, Subtitle } from './components';
 import { pad } from './metrics';
 import { brand, colors, tones } from './theme';
@@ -335,6 +336,8 @@ export interface AccountScreenProps extends AccountCardProps {
   lastSyncedAt: Date | null;
   /** Ajakan menonaktifkan optimisasi baterai, lihat BatteryOptimizationNotice. */
   batteryNotice?: ReactNode;
+  /** Saklar pengukuran otomatis di perangkat - hanya untuk band yang mendukungnya (AirFit Pro); tanpa ini kartunya tidak tampil. */
+  autoMeasure?: AutoMeasureCardProps;
   onDisconnect: () => void;
 }
 
@@ -364,6 +367,7 @@ export function AccountScreen(props: AccountScreenProps) {
       </View>
 
       {props.batteryNotice}
+      {props.autoMeasure ? <AutoMeasureCard {...props.autoMeasure} /> : null}
       <AccountCard {...props} />
       <Footer />
     </ScrollView>

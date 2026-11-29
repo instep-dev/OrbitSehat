@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import type { DaySnapshot } from '../sync/syncDay';
 import {
   BigValue,
+  Button,
   Card,
   Chip,
   CompareBars,
@@ -60,6 +61,9 @@ export interface MetricDetailProps {
   liveBpm: number | null;
   liveValue: number | null;
   pressures: PressureEstimate[];
+  /** true = band yang tersambung bisa mengukur metrik ini sekarang, jadi halaman menampilkan tombol ukur
+   * (berbeda per jenis band - lihat measurableMetricsFor di App.tsx). */
+  measurable?: boolean;
   /** Tanpa ini, seluruh header (panah kembali + judul metrik) disembunyikan - dipakai
    * saat tampil di dalam tab Riwayat, karena nama metrik sudah ada di dropdown. */
   onBack?: () => void;
@@ -79,6 +83,28 @@ export function MetricDetail(props: MetricDetailProps) {
   const busy = props.syncing || props.live !== null;
   const hasHistory = metric.dailyLabel !== null;
   const comparing = range === 'week';
+  const measuring = props.live === props.metric;
+
+  // Pengukuran langsung selalu menghasilkan data "sekarang", jadi tombolnya hanya di tampilan Hari Ini.
+  const measureButton =
+    props.measurable && !comparing && range === 'today' ? (
+      measuring ? (
+        <Button
+          label={props.metric === 'heart' ? 'Berhenti mengukur' : 'Batalkan pengukuran'}
+          onPress={props.onStopMeasure}
+          tone={tone}
+          variant="outline"
+        />
+      ) : (
+        <Button
+          label={props.metric === 'pressure' ? 'Ukur perkiraan' : 'Ukur sekarang'}
+          icon={metric.icon}
+          onPress={() => props.onMeasure(props.metric as Exclude<LiveMeasurement, null>)}
+          tone={tone}
+          disabled={busy}
+        />
+      )
+    ) : null;
 
   const selectRange = async (next: RangeKey) => {
     setRange(next);
@@ -99,7 +125,9 @@ export function MetricDetail(props: MetricDetailProps) {
         </View>
       ) : null}
 
-      {hasHistory ? (
+      {/* Tombol periode hanya di tab Riwayat (tanpa onBack). Halaman detail dari kartu Beranda
+          selalu menampilkan hari ini - lihat juga onOpenMetric di App.tsx yang mengembalikan hari ke 0. */}
+      {hasHistory && !props.onBack ? (
         <View style={styles.days}>
           {RANGE_OPTIONS.map((option) => (
             <Chip
@@ -116,7 +144,11 @@ export function MetricDetail(props: MetricDetailProps) {
       {comparing ? (
         <Comparison {...props} />
       ) : (
-        <Card tone={tone} title={hasHistory ? longDate(dateOfOffset(props.dayOffset)) : 'Pengukuran sesi ini'}>
+        <Card
+          tone={tone}
+          title={hasHistory ? longDate(dateOfOffset(props.dayOffset)) : 'Pengukuran sesi ini'}
+          footer={measureButton}
+        >
           {props.syncing && !snapshot && hasHistory ? (
             <View style={styles.loading}>
               <ActivityIndicator color={tone.accent} />

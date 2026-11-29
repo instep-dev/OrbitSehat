@@ -1,8 +1,7 @@
-import type { ReactNode } from 'react';
 import { Image, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { DaySnapshot } from '../sync/syncDay';
-import { BigValue, Button, Card, Subtitle } from './components';
+import { BigValue, Card, Subtitle } from './components';
 import {
   HOME_ORDER,
   METRICS,
@@ -38,10 +37,6 @@ export interface DashboardProps {
   liveBpm: number | null;
   /** Hasil pengukuran manual HRV/SpO2/stres yang sedang berjalan (lihat Fit Band Type-A) - null berarti belum ada hasil. */
   liveValue: number | null;
-  /** Metrik yang punya tombol "Ukur sekarang" - berbeda per jenis band, lihat perhitungannya di App.tsx. */
-  measurableMetrics: MetricKey[];
-  onMeasure: (kind: Exclude<LiveMeasurement, null>) => void;
-  onStopMeasure: () => void;
   onRefresh: () => void;
   onOpenMetric: (metric: MetricKey) => void;
 }
@@ -144,28 +139,8 @@ export function Dashboard(props: DashboardProps) {
           };
         }
 
-        // Tombol ukur langsung di kartu, supaya tidak perlu membuka halaman detail.
-        let footer: ReactNode = null;
-        if (props.measurableMetrics.includes(key)) {
-          footer =
-            props.live === key ? (
-              <Button
-                label={key === 'heart' ? 'Berhenti mengukur' : 'Batalkan pengukuran'}
-                onPress={props.onStopMeasure}
-                tone={metric.tone}
-                variant="outline"
-              />
-            ) : (
-              <Button
-                label={key === 'pressure' ? 'Ukur perkiraan' : 'Ukur sekarang'}
-                icon={metric.icon}
-                onPress={() => props.onMeasure(key as Exclude<LiveMeasurement, null>)}
-                tone={metric.tone}
-                disabled={props.syncing || props.live !== null}
-              />
-            );
-        }
-
+        // Tombol ukur ada di halaman detail (MetricDetail), bukan di kartu ini;
+        // kartu hanya menampilkan hasil ukur yang sedang berjalan.
         return (
           <Card
             key={key}
@@ -174,7 +149,6 @@ export function Dashboard(props: DashboardProps) {
             badge={BADGES[key]}
             icon={metric.icon}
             onPress={() => props.onOpenMetric(key)}
-            footer={footer}
           >
             <BigValue value={content.value} unit={content.unit} tone={metric.tone} />
             <Subtitle>{content.subtitle}</Subtitle>
