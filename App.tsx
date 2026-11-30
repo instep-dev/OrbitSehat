@@ -60,6 +60,7 @@ import { buildSyncPayload, type SyncPayload } from './src/sync/payload';
 import { syncDay, type DaySnapshot } from './src/sync/syncDay';
 import { DayUploader } from './src/sync/uploader';
 import { AccountScreen, BatteryOptimizationNotice, ConsentScreen, LoginScreen } from './src/ui/Account';
+import { AppVersionInfo } from './src/ui/AppVersionInfo';
 import { Button, Footer, Icon } from './src/ui/components';
 import { Dashboard, type LiveMeasurement, type PressureEstimate } from './src/ui/Dashboard';
 import { HistoryScreen } from './src/ui/History';
@@ -987,7 +988,12 @@ export default function App() {
                 {devices.length > 0 ? <Text style={styles.listTitle}>Perangkat di sekitar</Text> : null}
               </>
             }
-            ListFooterComponent={<Footer />}
+            ListFooterComponent={
+              <>
+                <Footer />
+                <AppVersionInfo />
+              </>
+            }
             renderItem={({ item }) => (
               <Pressable
                 style={[styles.device, item.likelyBand && styles.deviceLikely]}

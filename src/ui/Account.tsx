@@ -5,6 +5,7 @@ import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 
 import { FORGOT_PASSWORD_URL, type Session, type SyncStatus } from '../api/client';
 import type { Battery } from '../domain/Battery';
+import { AppVersionInfo } from './AppVersionInfo';
 import { AutoMeasureCard, type AutoMeasureCardProps } from './AutoMeasureCard';
 import { Button, Card, Footer, Icon, Subtitle } from './components';
 import { pad } from './metrics';
@@ -370,6 +371,7 @@ export function AccountScreen(props: AccountScreenProps) {
       {props.autoMeasure ? <AutoMeasureCard {...props.autoMeasure} /> : null}
       <AccountCard {...props} />
       <Footer />
+      <AppVersionInfo />
     </ScrollView>
   );
 }
