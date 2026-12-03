@@ -1,7 +1,7 @@
 import type { DaySnapshot } from '../domain/DaySnapshot';
 
 /** Tambahkan satu nilai baru di sini untuk setiap jenis band yang didukung, lalu daftarkan adapternya di registry.ts. */
-export type BandType = 'airfit' | 'fitband-a' | 'veepoo';
+export type BandType = 'airfit' | 'fitband-a' | 'veepoo' | 'ycbt';
 
 /** Koneksi aktif ke satu band; kontrak yang sama dipakai semua jenis band agar sync/background tidak perlu tahu protokolnya. */
 export interface BandSession {

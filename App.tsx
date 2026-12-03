@@ -50,6 +50,14 @@ import {
   type AutoMeasureStates,
 } from './src/bands/veepoo';
 import { VeepooTransport } from './src/bands/veepoo/transport';
+import {
+  Group as YcbtGroup,
+  measureStart as ycbtMeasureStart,
+  measureStop as ycbtMeasureStop,
+  parseLiveReading as parseYcbtLiveReading,
+  type MonitorKind as YcbtMonitorKind,
+} from './src/bands/ycbt';
+import { YcbtTransport } from './src/bands/ycbt/transport';
 import { isBluetoothOn, requestBluetoothPermissions, startScan, stopScan } from './src/ble/core';
 import { ApiError, getStatus, grantConsent, login, uploadDay, type Session, type SyncStatus } from './src/api/client';
 import type { Battery } from './src/domain/Battery';
@@ -107,6 +115,7 @@ const measurableMetricsFor = (bandType: BandType | null): MetricKey[] => {
   if (bandType === 'airfit') return ['heart', 'pressure'];
   if (bandType === 'fitband-a') return ['hrv', 'spo2', 'stress'];
   if (bandType === 'veepoo') return ['heart', 'pressure'];
+  if (bandType === 'ycbt') return ['heart', 'spo2'];
   return [];
 };
 
@@ -122,6 +131,10 @@ const BLOOD_PRESSURE_ERRORS = {
 /** Detak jantung dan tekanan darah live AirFit Pro memakai perintah Veepoo sendiri (D0 dan 90), bukan perintah realtime AirFit. */
 const isVeepooLive = (session: BandSession | null, kind: Exclude<LiveMeasurement, null>) =>
   (kind === 'heart' || kind === 'pressure') && session?.type === 'veepoo';
+
+/** Detak jantung dan SpO2 live cincin R99 memakai perintah YCBT `03 2f` dengan mode per sensor. */
+const ycbtLiveKind = (session: BandSession | null, kind: Exclude<LiveMeasurement, null>) =>
+  session?.type === 'ycbt' && (kind === 'heart' || kind === 'spo2') ? kind : null;
 
 export default function App() {
   const [phase, setPhase] = useState<Phase>('idle');
@@ -416,7 +429,8 @@ export default function App() {
     if (
       !(transport instanceof AirfitBandClient) &&
       !(transport instanceof FitBandATransport) &&
-      !(transport instanceof VeepooTransport)
+      !(transport instanceof VeepooTransport) &&
+      !(transport instanceof YcbtTransport)
     ) {
       return;
     }
@@ -435,7 +449,10 @@ export default function App() {
     if (measureTimer.current) clearTimeout(measureTimer.current);
     measureTimer.current = null;
     setLiveState(null);
-    if (isFitbandLiveKind(kind)) {
+    const ycbtKind = ycbtLiveKind(client.current, kind);
+    if (ycbtKind) {
+      await send('stop pengukuran', ycbtMeasureStop(ycbtKind));
+    } else if (isFitbandLiveKind(kind)) {
       await send('stop pengukuran', liveMeasureStop(kind));
     } else if (isVeepooLive(client.current, kind)) {
       await send('stop pengukuran', kind === 'heart' ? veepooLiveHeartRateStop() : veepooBloodPressureStop());
@@ -450,7 +467,10 @@ export default function App() {
     if (kind === 'heart') setLiveBpm(null);
     else if (isFitbandLiveKind(kind)) setLiveValue(null);
     setLiveState(kind);
-    if (isFitbandLiveKind(kind)) {
+    const ycbtKind = ycbtLiveKind(client.current, kind);
+    if (ycbtKind) {
+      await send(`mulai ukur ${kind}`, ycbtMeasureStart(ycbtKind));
+    } else if (isFitbandLiveKind(kind)) {
       await send(`mulai ukur ${kind}`, liveMeasureStart(kind));
     } else if (isVeepooLive(client.current, kind)) {
       if (kind === 'heart') await send('mulai detak jantung', veepooLiveHeartRateStart());
@@ -463,6 +483,30 @@ export default function App() {
       else if (kind === 'pressure') setMessage('Perangkat tidak memberi hasil tekanan darah. Coba lagi dengan tangan diam.');
       void stopMeasure();
     }, MEASURE_SECONDS[kind] * 1000);
+  };
+
+  /**
+   * Cincin R99 tidak merekam HR/SpO2 sama sekali sampai monitor otomatisnya
+   * dinyalakan (cincin baru: semua riwayat kosong). Dinyalakan SEKALI per
+   * perangkat dengan interval minimum cincin (30 menit); cincin tidak punya
+   * perintah baca status monitor (`02 07` dibalas `fc`), jadi tidak ada saklar
+   * di tab Akun - pengaturan dari app SmartHealth tidak ditimpa lagi sesudahnya.
+   */
+  const applyYcbtMonitorDefaults = async (transport: YcbtTransport, deviceId: string) => {
+    if (await hasAppliedAutoMeasureDefaults(deviceId)) return;
+    const kinds: YcbtMonitorKind[] = ['heart', 'spo2'];
+    let allOk = true;
+    for (const kind of kinds) {
+      try {
+        const ok = await transport.setMonitor(kind, true);
+        addLog(`Monitor otomatis ${kind}: ${ok ? 'aktif' : 'ditolak cincin'}`);
+        allOk &&= ok;
+      } catch (error) {
+        addLog(`Gagal menyalakan monitor ${kind}: ${(error as Error).message}`);
+        allOk = false;
+      }
+    }
+    if (allOk) await markAutoMeasureDefaultsApplied(deviceId);
   };
 
   /**
@@ -751,6 +795,31 @@ export default function App() {
           }
         });
       }
+      if (bandType === 'ycbt' && session.raw instanceof YcbtTransport) {
+        session.raw.onFrame((frame, raw) => {
+          // Data riwayat bisa ratusan frame per sinkron - tidak dicatat di diagnostik.
+          if (frame.group !== YcbtGroup.Health) addLog(`<- ${toHex(raw)}${frame.crcOk ? '' : '  [CRC salah]'}`);
+          const kind = liveRef.current;
+          if (kind !== 'heart' && kind !== 'spo2') return;
+          const reading = parseYcbtLiveReading(frame);
+          if (!reading) return;
+          if (reading.kind === 'heart' && kind === 'heart') {
+            setLiveBpm(reading.value);
+          } else if (reading.kind === 'spo2' && kind === 'spo2') {
+            // Jangan berhenti di angka pertama: cincin baru menyimpan hasil ke
+            // riwayat setelah ia sendiri mengirim "selesai" (04 0e), teramati
+            // nyata ~11 detik sesudah angka pertama (2026-12-03).
+            setLiveValue(reading.value);
+          } else if (reading.kind === 'finished') {
+            if (!reading.ok) {
+              setMessage('Cincin tidak mendapat hasil. Pakai cincin rapat di jari, tangan diam, lalu coba lagi.');
+            }
+            void stopMeasure();
+            // Hasil manual ikut tersimpan di riwayat cincin - sinkron ulang supaya terkirim ke EpicSehat.
+            if (reading.ok) void loadDays([0], true, false);
+          }
+        });
+      }
       deviceRef.current = { id: found.id, name: found.name };
       // Dibaca layanan latar belakang (src/background/sync.ts) untuk menyambung
       // ulang sendiri tanpa memindai, termasuk saat aplikasi ini tidak terbuka.
@@ -790,6 +859,13 @@ export default function App() {
         } catch (error) {
           addLog(`Gagal baca baterai: ${(error as Error).message}`);
         }
+      }
+      if (bandType === 'ycbt' && session.raw instanceof YcbtTransport) {
+        // Jam cincin sudah disetel dan info perangkat dibaca di dalam connect()
+        // (lihat YcbtTransport.handshake).
+        addLog(`Cincin #${session.raw.deviceId}, firmware ${session.raw.firmware}`);
+        if (session.raw.battery) setBattery(session.raw.battery);
+        await applyYcbtMonitorDefaults(session.raw, found.id);
       }
       await loadDays([0], true, false);
       if (bandType === 'veepoo' && session.raw instanceof VeepooTransport) {

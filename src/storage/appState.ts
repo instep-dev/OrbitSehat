@@ -47,7 +47,7 @@ export async function loadDevice(): Promise<StoredDevice | null> {
     const name = (parsed as StoredDevice).name;
     const bandType = (parsed as StoredDevice).bandType;
     // Perangkat yang tersimpan sebelum dukungan band ganda tidak punya bandType - selalu AirFit saat itu.
-    const knownType = bandType === 'airfit' || bandType === 'fitband-a' || bandType === 'veepoo';
+    const knownType = bandType === 'airfit' || bandType === 'fitband-a' || bandType === 'veepoo' || bandType === 'ycbt';
     return {
       id: (parsed as StoredDevice).id,
       name: typeof name === 'string' ? name : '',
