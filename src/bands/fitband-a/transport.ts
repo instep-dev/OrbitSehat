@@ -2,7 +2,7 @@ import { type Device, type Subscription } from 'react-native-ble-plx';
 
 import type { Battery } from '../../domain/Battery';
 import { fromBase64, toBase64 } from '../../ble/bytes';
-import { acquireConnection, manager, releaseConnection } from '../../ble/core';
+import { CONNECT_TIMEOUT_MS, acquireConnection, manager, releaseConnection } from '../../ble/core';
 import { parseFrame, type Frame } from './frame';
 import { BATTERY_LEVEL_CHAR, BATTERY_SERVICE, CHAR_NOTIFY_RESPONSE, CHAR_WRITE, DATA_SERVICE } from './uuids';
 
@@ -20,7 +20,7 @@ export class FitBandATransport {
     acquireConnection(deviceId);
     let client: FitBandATransport;
     try {
-      const device = await manager.connectToDevice(deviceId, { requestMTU: 247 });
+      const device = await manager.connectToDevice(deviceId, { requestMTU: 247, timeout: CONNECT_TIMEOUT_MS });
       client = new FitBandATransport(device);
     } catch (error) {
       releaseConnection(deviceId);

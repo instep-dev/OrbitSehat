@@ -1,6 +1,6 @@
 import { type Device, type Subscription } from 'react-native-ble-plx';
 
-import { acquireConnection, manager, releaseConnection } from '../../ble/core';
+import { CONNECT_TIMEOUT_MS, acquireConnection, manager, releaseConnection } from '../../ble/core';
 import { fromBase64, toBase64 } from '../../ble/bytes';
 import { BcReassembler, type BcFrame } from './bc';
 import { isNoData, parseFrame, type Frame } from './frame';
@@ -23,7 +23,7 @@ export class AirfitBandClient {
     acquireConnection(deviceId);
     let client: AirfitBandClient;
     try {
-      const device = await manager.connectToDevice(deviceId, { requestMTU: 247 });
+      const device = await manager.connectToDevice(deviceId, { requestMTU: 247, timeout: CONNECT_TIMEOUT_MS });
       client = new AirfitBandClient(device);
     } catch (error) {
       releaseConnection(deviceId);

@@ -2,7 +2,7 @@ import { ApiError, getStatus, uploadDay, type SyncIntervals } from '../api/clien
 import { clearSession, loadSession } from '../api/sessionStore';
 import { getAdapter } from '../bands/registry';
 import type { BandSession } from '../bands/types';
-import { isDeviceBusy } from '../ble/core';
+import { abortConnection, isDeviceBusy } from '../ble/core';
 import { buildSyncPayload, type SyncTierFlags } from '../sync/payload';
 import { syncDay } from '../sync/syncDay';
 import { loadDevice, loadLastSyncedAt, saveLastSyncedAt, saveSyncIntervalMinutes, type SyncTier } from '../storage/appState';
@@ -19,7 +19,9 @@ export type BackgroundSyncOutcome =
   | { kind: 'error'; message: string }
   | { kind: 'ok'; samplesSaved: number };
 
-const CONNECT_TIMEOUT_MS = 25_000;
+// Membuka koneksi BLE (maks. 20 detik, lihat CONNECT_TIMEOUT_MS di ble/core)
+// ditambah handshake protokol perangkat (setel jam, password, info perangkat).
+const CONNECT_TIMEOUT_MS = 40_000;
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
@@ -89,11 +91,18 @@ export async function runBackgroundSyncOnce(force = false): Promise<BackgroundSy
   let bandSession: BandSession | null = null;
   try {
     const adapter = getAdapter(device.bandType);
-    bandSession = await withTimeout(
-      adapter.connect(device.id, () => undefined),
-      CONNECT_TIMEOUT_MS,
-      'Perangkat tidak merespons dalam waktu yang wajar.',
-    );
+    const connecting = adapter.connect(device.id, () => undefined);
+    try {
+      bandSession = await withTimeout(connecting, CONNECT_TIMEOUT_MS, 'Perangkat tidak merespons dalam waktu yang wajar.');
+    } catch (error) {
+      // Menyerah menunggu TIDAK menghentikan connect() yang masih berjalan.
+      // Tanpa ini koneksinya bisa terbentuk belakangan tanpa pernah ditutup:
+      // perangkat (yang hanya melayani satu koneksi) jadi tertahan dan kunci
+      // koneksi tidak pernah lepas, sehingga aplikasi gagal tersambung saat dibuka.
+      void connecting.then((late) => late.close(), () => undefined);
+      await abortConnection(device.id);
+      throw error;
+    }
 
     const utcOffsetMinutes = -new Date().getTimezoneOffset();
     // Dekat tengah malam: ikut sertakan kemarin, supaya malam yang baru saja

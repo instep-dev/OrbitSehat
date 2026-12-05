@@ -25,8 +25,10 @@ vi.mock('../api/sessionStore', () => ({
 // ble/core importe 'react-native' dan 'react-native-ble-plx' - tidak bisa
 // dimuat di lingkungan test (node), jadi seluruh modulnya ditiru.
 const isDeviceBusy = vi.fn().mockReturnValue(false);
+const abortConnection = vi.fn();
 vi.mock('../ble/core', () => ({
   isDeviceBusy: (...args: unknown[]) => isDeviceBusy(...args),
+  abortConnection: (...args: unknown[]) => abortConnection(...args),
 }));
 const getAdapter = vi.fn();
 vi.mock('../bands/registry', () => ({
@@ -171,6 +173,22 @@ describe('runBackgroundSyncOnce', () => {
     const outcome = await runBackgroundSyncOnce();
     expect(outcome).toEqual({ kind: 'error', message: 'Perangkat tidak ditemukan.' });
     expect(close).not.toHaveBeenCalled();
+  });
+
+  it('saat waktu habis: koneksi dibatalkan, dan yang terbentuk terlambat tetap ditutup', async () => {
+    vi.useFakeTimers();
+    let resolveLate: (value: { close: typeof close }) => void = () => undefined;
+    connect.mockReturnValue(new Promise((resolve) => (resolveLate = resolve)));
+    abortConnection.mockResolvedValue(undefined);
+    const pending = runBackgroundSyncOnce();
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect(await pending).toEqual({ kind: 'error', message: 'Perangkat tidak merespons dalam waktu yang wajar.' });
+    expect(abortConnection).toHaveBeenCalledWith(device.id);
+    expect(close).not.toHaveBeenCalled();
+    resolveLate({ close });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(close).toHaveBeenCalled();
+    vi.useRealTimers();
   });
 
   it('dekat tengah malam ikut mengambil data kemarin', async () => {

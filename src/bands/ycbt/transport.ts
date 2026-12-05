@@ -2,7 +2,7 @@ import { type Device, type Subscription } from 'react-native-ble-plx';
 
 import type { Battery } from '../../domain/Battery';
 import { fromBase64, toBase64 } from '../../ble/bytes';
-import { acquireConnection, manager, releaseConnection } from '../../ble/core';
+import { CONNECT_TIMEOUT_MS, acquireConnection, manager, releaseConnection } from '../../ble/core';
 import {
   MonitorCmd,
   devControlAck,
@@ -50,7 +50,7 @@ export class YcbtTransport {
     acquireConnection(deviceId);
     let client: YcbtTransport;
     try {
-      const device = await manager.connectToDevice(deviceId, { requestMTU: 247 });
+      const device = await manager.connectToDevice(deviceId, { requestMTU: 247, timeout: CONNECT_TIMEOUT_MS });
       client = new YcbtTransport(device);
     } catch (error) {
       releaseConnection(deviceId);

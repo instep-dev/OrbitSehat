@@ -2,6 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   BackHandler,
   FlatList,
   Platform,
@@ -58,7 +59,7 @@ import {
   type MonitorKind as YcbtMonitorKind,
 } from './src/bands/ycbt';
 import { YcbtTransport } from './src/bands/ycbt/transport';
-import { isBluetoothOn, requestBluetoothPermissions, startScan, stopScan } from './src/ble/core';
+import { isBluetoothOn, isDeviceBusy, requestBluetoothPermissions, startScan, stopScan, waitUntilDeviceFree } from './src/ble/core';
 import { ApiError, getStatus, grantConsent, login, uploadDay, type Session, type SyncStatus } from './src/api/client';
 import type { Battery } from './src/domain/Battery';
 import { clearSession, loadSession, saveSession } from './src/api/sessionStore';
@@ -103,6 +104,12 @@ const SCAN_SECONDS = 12;
 // HRV balas cepat (beberapa detik); SpO2/stres pernah butuh sampai ~90 detik saat diuji nyata.
 const MEASURE_SECONDS = { heart: 60, pressure: 90, hrv: 20, spo2: 100, stress: 100 };
 const LOG_LIMIT = 60;
+// Jeda percobaan sambung ulang otomatis setelah koneksi putus / gagal saat app
+// dibuka. Setelah habis, percobaan berikutnya baru saat app kembali ke layar.
+const RECONNECT_DELAYS_MS = [3_000, 10_000, 30_000, 60_000];
+// Sinkron latar belakang bisa memegang perangkat puluhan detik (riwayat cincin
+// dibaca per jenis data) - layar menunggu selama ini sebelum menyerah.
+const BUSY_WAIT_MS = 60_000;
 
 const realtimeTypeOf = (kind: 'heart' | 'pressure') =>
   kind === 'heart' ? RealtimeType.HeartRate : RealtimeType.BloodPressure;
@@ -187,6 +194,16 @@ export default function App() {
   const syncingRef = useRef(false);
   const scanTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const measureTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const phaseRef = useRef<Phase>('idle');
+  const connectingRef = useRef(false);
+  const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Versi terbaru reconnectToStored(), dibaca timer dan listener AppState yang
+  // dibuat sekali dan tidak ikut render ulang.
+  const reconnectRef = useRef<(attempt: number) => Promise<void>>(async () => undefined);
+
+  useEffect(() => {
+    phaseRef.current = phase;
+  }, [phase]);
 
   const addLog = useCallback((line: string) => {
     setLog((previous) => [line, ...previous].slice(0, LOG_LIMIT));
@@ -288,11 +305,39 @@ export default function App() {
     }
   };
 
-  const resetToIdle = useCallback((note: string) => {
+  const cancelReconnect = () => {
+    if (reconnectTimer.current) clearTimeout(reconnectTimer.current);
+    reconnectTimer.current = null;
+  };
+
+  /** Jadwalkan percobaan sambung ulang ke-`attempt` (0 = pertama); berhenti setelah RECONNECT_DELAYS_MS habis. */
+  const scheduleReconnect = (attempt: number) => {
+    cancelReconnect();
+    if (attempt >= RECONNECT_DELAYS_MS.length) return;
+    reconnectTimer.current = setTimeout(() => {
+      reconnectTimer.current = null;
+      void reconnectRef.current(attempt);
+    }, RECONNECT_DELAYS_MS[attempt]);
+  };
+
+  /**
+   * Kembali ke layar awal. Koneksi yang masih tercatat SELALU ditutup di sini -
+   * termasuk yang sudah diputus perangkat/sistem - supaya kunci koneksi
+   * (src/ble/core.ts) ikut lepas; tanpa itu sambung berikutnya ke perangkat
+   * yang sama ditolak "sedang dipakai" dan sinkron latar selalu dilewati.
+   *
+   * Perangkat tersimpan hanya dilupakan bila `forget` (pengguna menekan
+   * Putuskan). Putus karena di luar jangkauan atau diputus Android saat app di
+   * latar bukan alasan melupakan perangkat: sinkron latar dan sambung otomatis
+   * saat app dibuka bergantung padanya.
+   */
+  const resetToIdle = useCallback((note: string, forget = false) => {
     clearTimers();
+    const previous = client.current;
     client.current = null;
+    void previous?.close().catch(() => undefined);
     deviceRef.current = null;
-    void saveDevice(null);
+    if (forget) void saveDevice(null);
     pressuresRef.current = [];
     daysRef.current = {};
     syncingRef.current = false;
@@ -318,6 +363,7 @@ export default function App() {
   useEffect(
     () => () => {
       clearTimers();
+      cancelReconnect();
       void stopScan();
       void client.current?.close();
     },
@@ -340,20 +386,17 @@ export default function App() {
     void registerBackgroundSyncTask();
   }, []);
 
-  // Saat aplikasi dibuka: coba sambung otomatis ke perangkat yang terakhir
-  // dipakai, supaya pengguna tidak perlu memindai & memilih lagi setiap kali.
-  // Android/iOS selalu memutus koneksi BLE begitu proses aplikasi dihentikan,
-  // jadi ini bukan memulihkan koneksi lama, melainkan menyambung baru secara diam-diam.
+  // Saat aplikasi dibuka, dan setiap kali kembali ke layar: sambung otomatis
+  // ke perangkat yang terakhir dipakai, supaya pengguna tidak perlu memindai &
+  // memilih lagi. Android/iOS memutus koneksi BLE saat proses aplikasi
+  // dihentikan (dan kadang saat app lama di latar), jadi ini bukan memulihkan
+  // koneksi lama, melainkan menyambung baru secara diam-diam.
   useEffect(() => {
-    void (async () => {
-      const stored = await loadDevice();
-      if (!stored) return;
-      if (!(await requestBluetoothPermissions())) return;
-      if (!(await isBluetoothOn())) return;
-      await connect({ id: stored.id, name: stored.name, rssi: null, bandType: stored.bandType, likelyBand: true });
-    })();
-    // Hanya sekali saat aplikasi dibuka.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    void reconnectRef.current(0);
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void reconnectRef.current(0);
+    });
+    return () => subscription.remove();
   }, []);
 
   /**
@@ -676,13 +719,57 @@ export default function App() {
     setDayOffset(0);
   };
 
-  const connect = async (found: ScannedDevice) => {
+  /**
+   * Satu percobaan sambung ulang diam-diam ke perangkat tersimpan. Hanya saat
+   * app di layar dan tidak sedang tersambung/memindai; gagal -> jadwalkan
+   * percobaan berikutnya. Tidak ada perangkat tersimpan (pengguna menekan
+   * Putuskan) -> berhenti.
+   */
+  const reconnectToStored = async (attempt: number) => {
+    if (AppState.currentState !== 'active') return;
+    if (phaseRef.current !== 'idle' || connectingRef.current) return;
+    const stored = await loadDevice();
+    if (!stored) return;
+    if (!(await requestBluetoothPermissions())) return;
+    if (!(await isBluetoothOn())) {
+      setMessage('Bluetooth ponsel belum menyala.');
+      scheduleReconnect(attempt + 1);
+      return;
+    }
+    const ok = await connect({ id: stored.id, name: stored.name, rssi: null, bandType: stored.bandType, likelyBand: true }, true);
+    if (!ok) scheduleReconnect(attempt + 1);
+  };
+  reconnectRef.current = reconnectToStored;
+
+  /** Koneksi diputus perangkat/sistem (bukan oleh pengguna): bereskan, lalu coba sambung ulang. */
+  const handleUnexpectedDisconnect = () => {
+    resetToIdle('Koneksi ke perangkat terputus. Menyambung ulang...');
+    scheduleReconnect(0);
+  };
+
+  /**
+   * Sambung ke perangkat. `auto` = percobaan diam-diam (saat app dibuka /
+   * sambung ulang): galat ditampilkan lebih lunak karena akan dicoba lagi.
+   * true = tersambung.
+   */
+  const connect = async (found: ScannedDevice, auto = false): Promise<boolean> => {
+    if (connectingRef.current) return false;
+    connectingRef.current = true;
+    cancelReconnect();
     clearTimers();
     await stopScan();
+    phaseRef.current = 'connecting';
     setPhase('connecting');
     setMessage('');
     setLog([]);
     try {
+      // Sinkron latar belakang mungkin sedang memegang perangkat ini (perangkat
+      // hanya melayani satu koneksi) - tunggu ia selesai, jangan langsung gagal.
+      if (isDeviceBusy(found.id)) {
+        setMessage('Menunggu sinkronisasi latar belakang selesai...');
+        await waitUntilDeviceFree(found.id, BUSY_WAIT_MS);
+        setMessage('');
+      }
       // Deteksi saat memindai cuma heuristik dari nama/UUID yang diiklankan -
       // paket iklan tidak selalu menyertakan service UUID-nya, jadi ini hanya
       // dipakai untuk urutan/badge "Kompatibel", BUKAN gerbang keras. Kalau
@@ -696,7 +783,7 @@ export default function App() {
       let lastError: unknown = new Error('Perangkat ini tidak didukung aplikasi.');
       for (const adapter of candidates) {
         try {
-          session = await adapter.connect(found.id, () => resetToIdle('Koneksi ke perangkat terputus.'));
+          session = await adapter.connect(found.id, handleUnexpectedDisconnect);
           bandType = adapter.type;
           break;
         } catch (error) {
@@ -871,15 +958,23 @@ export default function App() {
       if (bandType === 'veepoo' && session.raw instanceof VeepooTransport) {
         await runAutoMeasure(session.raw, undefined, found.id);
       }
+      return true;
     } catch (error) {
-      resetToIdle(`Gagal tersambung: ${(error as Error).message}`);
+      resetToIdle(
+        auto
+          ? `Perangkat ${found.name} belum terjangkau. Mencoba lagi otomatis - pastikan perangkat menyala dan dekat ponsel.`
+          : `Gagal tersambung: ${(error as Error).message}`,
+      );
+      return false;
+    } finally {
+      connectingRef.current = false;
     }
   };
 
+  /** Pengguna menekan Putuskan: tutup koneksi dan lupakan perangkat (sinkron latar ikut berhenti). */
   const disconnect = async () => {
-    const current = client.current;
-    resetToIdle('');
-    await current?.close();
+    cancelReconnect();
+    resetToIdle('', true);
   };
 
   /**

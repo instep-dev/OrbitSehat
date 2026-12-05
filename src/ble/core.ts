@@ -76,3 +76,34 @@ export function releaseConnection(deviceId: string): void {
 export function isDeviceBusy(deviceId: string): boolean {
   return activeConnectionId === deviceId;
 }
+
+/**
+ * Batas waktu membuka koneksi BLE (opsi `timeout` connectToDevice). Tanpa ini
+ * connectToDevice bisa menggantung lama saat perangkat di luar jangkauan,
+ * sambil terus memegang kunci koneksi di atas. Hanya dipatuhi Android; di iOS
+ * diabaikan library, jadi pemanggil tetap perlu batas waktunya sendiri.
+ */
+export const CONNECT_TIMEOUT_MS = 20_000;
+
+/**
+ * Tunggu sampai koneksi ke perangkat ini dilepas pemakai lain (mis. sinkron
+ * latar belakang yang sedang berjalan saat aplikasi dibuka). true = sudah bebas.
+ */
+export async function waitUntilDeviceFree(deviceId: string, timeoutMs: number): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
+  while (isDeviceBusy(deviceId)) {
+    if (Date.now() >= deadline) return false;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  return true;
+}
+
+/**
+ * Putus paksa koneksi yang mungkin masih sedang dibuka - dipakai saat pemanggil
+ * sudah menyerah menunggu connect(). Kunci koneksi TIDAK dilepas di sini:
+ * connect() adapter yang masih berjalan akan gagal karenanya dan melepas
+ * kuncinya sendiri lewat jalur galatnya.
+ */
+export async function abortConnection(deviceId: string): Promise<void> {
+  await manager.cancelDeviceConnection(deviceId).catch(() => undefined);
+}
