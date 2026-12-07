@@ -1,11 +1,12 @@
 import { airfitAdapter } from './airfit/adapter';
 import { fitbandAAdapter } from './fitband-a/adapter';
+import { rwringAdapter } from './rwring/adapter';
 import type { BandAdapter, BandType } from './types';
 import { veepooAdapter } from './veepoo/adapter';
 import { ycbtAdapter } from './ycbt/adapter';
 
 /** Daftarkan adapter band baru di sini. */
-const ADAPTERS: BandAdapter[] = [airfitAdapter, fitbandAAdapter, veepooAdapter, ycbtAdapter];
+const ADAPTERS: BandAdapter[] = [airfitAdapter, fitbandAAdapter, veepooAdapter, ycbtAdapter, rwringAdapter];
 
 /** Dipakai saat memindai untuk menandai perangkat yang dikenali; null bila tidak ada adapter yang cocok. */
 export function detectBandType(name: string, serviceUUIDs?: string[]): BandType | null {

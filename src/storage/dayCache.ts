@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { CachedDay } from '../domain/dayCacheRules';
 import { recentDateKeys } from '../domain/dayKey';
 import type { DaySnapshot } from '../domain/DaySnapshot';
+import { isRingRecordsKey } from './ringRecords';
 
 // Cache data kesehatan perangkat selama 7 hari: satu kunci per tanggal, supaya
 // menulis satu hari tidak perlu membaca-menulis ulang seluruh riwayat. Disimpan
@@ -125,13 +126,13 @@ export async function loadPressures(nowMs: number = Date.now()): Promise<StoredP
 }
 
 /**
- * Hapus SEMUA data perangkat yang tersimpan di ponsel: riwayat hari dan
- * perkiraan tekanan darah. Profil, target, perangkat yang dipasangkan, dan akun
+ * Hapus SEMUA data perangkat yang tersimpan di ponsel: riwayat hari, rekaman
+ * mentah cincin (src/storage/ringRecords.ts), dan perkiraan tekanan darah. Profil, target, perangkat yang dipasangkan, dan akun
  * EpicSehat TIDAK disentuh; data yang sudah terkirim ke EpicSehat tetap ada.
  */
 export async function clearDeviceCache(): Promise<void> {
   try {
-    const dayKeys = (await AsyncStorage.getAllKeys()).filter(isDayKey);
+    const dayKeys = (await AsyncStorage.getAllKeys()).filter((key) => isDayKey(key) || isRingRecordsKey(key));
     await AsyncStorage.multiRemove([...dayKeys, PRESSURES_KEY]);
   } catch (error) {
     console.log('[dayCache] gagal menghapus', error instanceof Error ? error.message : String(error));

@@ -24,7 +24,8 @@ export function isEmptySnapshot(snapshot: DaySnapshot): boolean {
     snapshot.stress.length === 0 &&
     snapshot.hrv.length === 0 &&
     snapshot.spo2.length === 0 &&
-    !snapshot.sleep
+    !snapshot.sleep &&
+    (snapshot.tasbih?.count ?? 0) === 0
   );
 }
 

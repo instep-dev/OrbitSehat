@@ -357,6 +357,7 @@ export default function App() {
         signedIn={account.session !== null}
         serviceInfo={[]}
         pressures={dayData.pressures}
+        bandType={connection.connectedBandType ?? connection.storedDevice?.bandType ?? null}
         live={connection.live}
         liveBpm={connection.liveBpm}
         liveValue={connection.liveValue}

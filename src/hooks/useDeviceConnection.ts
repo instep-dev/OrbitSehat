@@ -45,6 +45,7 @@ import {
   type MonitorKind as YcbtMonitorKind,
 } from '../bands/ycbt';
 import { YcbtTransport } from '../bands/ycbt/transport';
+import { RwRingTransport } from '../bands/rwring/transport';
 import { isBluetoothOn, isDeviceBusy, requestBluetoothPermissions, startScan, stopScan, waitUntilDeviceFree } from '../ble/core';
 import { APP_NAME } from '../branding';
 import type { Battery } from '../domain/Battery';
@@ -355,7 +356,8 @@ export function useDeviceConnection(options: DeviceConnectionOptions) {
       !(transport instanceof AirfitBandClient) &&
       !(transport instanceof FitBandATransport) &&
       !(transport instanceof VeepooTransport) &&
-      !(transport instanceof YcbtTransport)
+      !(transport instanceof YcbtTransport) &&
+      !(transport instanceof RwRingTransport)
     ) {
       return;
     }
@@ -694,6 +696,13 @@ export function useDeviceConnection(options: DeviceConnectionOptions) {
           }
         });
       }
+      if (bandType === 'rwring' && session.raw instanceof RwRingTransport) {
+        session.raw.onFrame((frame, raw) => {
+          // Balasan riwayat bisa ribuan byte - cukup ringkasannya di diagnostik.
+          const head = raw.length > 48 ? `${toHex(raw.subarray(0, 48))} ... (${raw.length} byte)` : toHex(raw);
+          addLog(`<- ${head}${frame.crcOk ? '' : '  [CRC salah]'}`);
+        });
+      }
       deviceRef.current = { id: found.id, name: found.name };
       // Dibaca layanan latar belakang (src/background/sync.ts) untuk menyambung
       // ulang sendiri tanpa memindai, termasuk saat aplikasi ini tidak terbuka.
@@ -742,6 +751,12 @@ export function useDeviceConnection(options: DeviceConnectionOptions) {
         addLog(`Cincin #${session.raw.deviceId}, firmware ${session.raw.firmware}`);
         if (session.raw.battery) setBattery(session.raw.battery);
         await applyYcbtMonitorDefaults(session.raw, found.id);
+      }
+      if (bandType === 'rwring' && session.raw instanceof RwRingTransport) {
+        // Sesi, zona waktu, jam, baterai, firmware, dan target tasbih sudah
+        // dibaca di dalam connect() (lihat RwRingTransport.handshake).
+        addLog(`Cincin tasbih, firmware ${session.raw.firmware || '?'}, target tasbih ${session.raw.tasbihGoal ?? '?'}`);
+        if (session.raw.battery) setBattery(session.raw.battery);
       }
       await loadDays([0], true, false);
       if (bandType === 'veepoo' && session.raw instanceof VeepooTransport) {

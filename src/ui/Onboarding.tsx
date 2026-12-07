@@ -268,6 +268,8 @@ export function Onboarding(props: {
               lewat pengaturan sistem.
             </Text>
           ) : null}
+          {/* Ring Tasbih R1: riwayat di cincin terhapus setelah dibaca satu aplikasi (lihat src/bands/rwring). */}
+          <Text style={styles.note}>Catatan: jangan pakai RWFit bersamaan dengan {APP_NAME}.</Text>
         </>
       );
       break;
@@ -406,6 +408,7 @@ const styles = StyleSheet.create({
   error: { fontSize: 12, color: colors.danger, marginTop: 4 },
   ok: { fontSize: 13, fontWeight: '700', color: tones.activity.accent, marginTop: 12 },
   warn: { fontSize: 13, color: tones.stress.ink, lineHeight: 19, marginTop: 12 },
+  note: { fontSize: 13, color: colors.muted, lineHeight: 19, marginTop: 16 },
   actions: { marginTop: 8 },
   // Tombol kecil selebar katanya, abu-abu, di bawah tombol utama.
   skip: {

@@ -273,7 +273,7 @@ function DeviceCard(props: SettingScreenProps) {
         <View style={[styles.illustration, !props.connected && styles.illustrationOff]}>
           {/* Ilustrasi sementara; diganti gambar ring/band/watch saat aset siap. */}
           <Icon
-            name={hasDevice ? (props.bandType === 'ycbt' ? 'ring' : 'watch-variant') : 'bluetooth-off'}
+            name={hasDevice ? (props.bandType === 'ycbt' || props.bandType === 'rwring' ? 'ring' : 'watch-variant') : 'bluetooth-off'}
             size={34}
             color={brand.navy}
           />

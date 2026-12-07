@@ -1,5 +1,7 @@
 import { Image, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
+import { hasParameter } from '../bands/capabilities';
+import type { BandType } from '../bands/types';
 import type { DaySnapshot } from '../domain/DaySnapshot';
 import type { Gender } from '../domain/profileRules';
 import type { Goals } from '../storage/goals';
@@ -45,6 +47,8 @@ export interface DashboardProps {
   /** Isi Info Layanan; kosong = placeholder. */
   serviceInfo: string[];
   pressures: PressureEstimate[];
+  /** Jenis perangkat terpasang; menentukan kartu parameter opsional (tekanan darah, suhu) yang tampil. */
+  bandType: BandType | null;
   live: LiveMeasurement;
   liveBpm: number | null;
   /** Hasil pengukuran manual HRV/SpO2/stres yang sedang berjalan (lihat Fit Band Type-A) - null berarti belum ada hasil. */
@@ -110,7 +114,7 @@ export function Dashboard(props: DashboardProps) {
         )}
 
         <View style={styles.grid}>
-          {TILE_ORDER.map((key) => {
+          {TILE_ORDER.filter((key) => key !== 'pressure' || hasParameter(props.bandType, 'pressure')).map((key) => {
             const metric = METRICS[key];
             return (
               <MetricTile

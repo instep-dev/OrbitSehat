@@ -54,6 +54,14 @@ export function sleepStageMinutes(night: SleepNight): Record<SleepStage, number>
   return totals;
 }
 
+/** Hitungan tasbih harian dari cincin tasbih (mis. Ring Tasbih R1). */
+export interface TasbihDay {
+  /** Total hitungan hari ini (penghitung cincin kumulatif, direset tiap hari). */
+  count: number;
+  /** Penghitung kumulatif per waktu rekam (cincin mencatat tiap akhir jam). */
+  hourly: DayPoint[];
+}
+
 /** Semua data riwayat perangkat untuk satu hari kalender (waktu lokal). */
 export interface DaySnapshot {
   /** YYYY-MM-DD */
@@ -68,4 +76,6 @@ export interface DaySnapshot {
   spo2: Spo2Hour[];
   /** Tidur yang berakhir pada hari ini (bisa dimulai malam sebelumnya). */
   sleep: SleepNight | null;
+  /** Hanya perangkat dengan penghitung tasbih; tidak ada/null untuk perangkat lain. */
+  tasbih?: TasbihDay | null;
 }
