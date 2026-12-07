@@ -22,9 +22,6 @@ export function ActivityReportCard(props: { steps: number; level: ActivityLevel;
         <Icon name="shoe-print" size={30} color={tones.activity.ink} />
       </View>
       <View style={styles.body}>
-        <Text style={styles.status} numberOfLines={1}>
-          {level.label}
-        </Text>
         <View style={styles.row}>
           <Text style={styles.steps} numberOfLines={1}>
             {props.steps.toLocaleString('id-ID')} langkah
@@ -33,6 +30,9 @@ export function ActivityReportCard(props: { steps: number; level: ActivityLevel;
             {level.nextTarget === null ? 'Level tertinggi tercapai' : `Target ${level.nextTarget.toLocaleString('id-ID')}`}
           </Text>
         </View>
+        <Text style={styles.status} numberOfLines={1}>
+          {level.label}
+        </Text>
       </View>
     </Pressable>
   );
@@ -41,6 +41,7 @@ export function ActivityReportCard(props: { steps: number; level: ActivityLevel;
 const styles = StyleSheet.create({
   card: {
     // Lebar dan bentuk sama dengan kartu lain (Achievement/Leaderboard); tingginya tetap ~112.
+    alignSelf: 'stretch',
     aspectRatio: 2.9,
     flexDirection: 'row',
     alignItems: 'center',
@@ -66,8 +67,8 @@ const styles = StyleSheet.create({
     marginRight: 16,
   },
   body: { flex: 1, justifyContent: 'center' },
-  status: { fontSize: 18, fontWeight: '800', color: brand.navy },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 3 },
-  steps: { fontSize: 17, fontWeight: '800', color: tones.activity.accent },
+  status: { fontSize: 12, fontWeight: '600', color: colors.muted, marginTop: 4 },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  steps: { fontSize: 20, fontWeight: '800', color: tones.activity.accent },
   target: { fontSize: 13, color: colors.muted, marginLeft: 8, flexShrink: 1 },
 });

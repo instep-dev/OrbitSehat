@@ -64,9 +64,9 @@ function greeting(): string {
 /** Halaman Sehat: hero, raport aktivitas, leaderboard (placeholder), dan kartu parameter 2 kolom. */
 export function Dashboard(props: DashboardProps) {
   const now = new Date();
-  const { width, height: screenHeight } = useWindowDimensions();
-  // Kartu raport berada sekitar tengah layar, jadi hero setinggi ~40% layar.
-  const heroHeight = Math.max(280, Math.round(screenHeight * 0.4));
+  const { width } = useWindowDimensions();
+  // Gambar ditampilkan utuh (sesuai rasio aslinya), tanpa dipotong.
+  const heroHeight = Math.round(width * HERO_ASPECT);
   const tileSize = Math.floor((width - PAGE_PADDING * 2 - TILE_GAP) / 2);
   const today = props.days[0] ?? null;
   const priorDays = Array.from({ length: HISTORY_DAYS - 1 }, (_, index) => props.days[index + 1]).filter(
@@ -82,12 +82,10 @@ export function Dashboard(props: DashboardProps) {
       <View style={[styles.hero, { height: heroHeight }]}>
         <Image
           source={HERO_IMAGES[heroKeyFor(props.gender, now)]}
-          style={{ position: 'absolute', left: 0, top: -width * 0.08, width, height: width * HERO_ASPECT }}
+          style={{ position: 'absolute', left: 0, top: 0, width, height: heroHeight }}
           resizeMode="cover"
           accessibilityLabel="Ilustrasi berjalan di taman"
         />
-        {/* Memudar ke warna latar halaman supaya hero menyatu dengan kartu di bawahnya. */}
-        <View style={styles.heroFade} pointerEvents="none" />
         <View style={styles.heroText}>
           <Text style={styles.greeting}>{greeting()}</Text>
           <Text style={styles.heroDate}>{longDate(now)}</Text>
@@ -150,14 +148,6 @@ export function Dashboard(props: DashboardProps) {
 const styles = StyleSheet.create({
   content: { paddingBottom: 110 },
   hero: { overflow: 'hidden', backgroundColor: '#e6f0e8' },
-  heroFade: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 90,
-    backgroundImage: `linear-gradient(180deg, rgba(242, 245, 250, 0) 0%, ${colors.background} 100%)`,
-  },
   // Ruang di atas untuk badge status yang melayang di puncak halaman.
   heroText: { paddingHorizontal: PAGE_PADDING, paddingTop: 40 },
   // Bayangan putih supaya teks terbaca di atas gambar.
