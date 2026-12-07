@@ -5,7 +5,7 @@ import { Icon } from './components';
 import { brand, colors, tones } from './theme';
 
 /**
- * Raport aktivitas umum: kartu pipih dengan rasio tinggi:lebar 1:5. Ikon di
+ * Raport aktivitas umum: kartu pipih dengan rasio tinggi:lebar 1:4. Ikon di
  * paling kiri; di sebelahnya label status, dan di bawahnya jumlah langkah
  * (kiri) serta target level berikutnya (kanan).
  */
@@ -40,13 +40,14 @@ export function ActivityReportCard(props: { steps: number; level: ActivityLevel;
 
 const styles = StyleSheet.create({
   card: {
-    // Rasio lebar:tinggi = 5:1, yaitu tinggi:lebar 1:5.
-    aspectRatio: 5,
+    // Rasio lebar:tinggi = 4:1 (tinggi 25% lebih besar dari versi 1:5).
+    aspectRatio: 4,
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: 20,
     paddingHorizontal: 12,
-    marginBottom: 14,
+    marginTop: 18,
+    marginBottom: 18,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
@@ -65,6 +66,6 @@ const styles = StyleSheet.create({
   body: { flex: 1, justifyContent: 'center' },
   status: { fontSize: 16, fontWeight: '800', color: brand.navy },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 3 },
-  steps: { fontSize: 13, fontWeight: '700', color: colors.ink },
+  steps: { fontSize: 15, fontWeight: '800', color: tones.activity.accent },
   target: { fontSize: 12, color: colors.muted, marginLeft: 8, flexShrink: 1 },
 });

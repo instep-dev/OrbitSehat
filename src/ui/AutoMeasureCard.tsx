@@ -23,7 +23,7 @@ export interface AutoMeasureCardProps {
 /** Tab "Akun": saklar pengukuran otomatis di perangkat (khusus AirFit Pro - band yang menyimpan pengaturan ini sendiri). */
 export function AutoMeasureCard(props: AutoMeasureCardProps) {
   return (
-    <Card tone={tones.neutral} title="Pengukuran otomatis" icon="timer-cog-outline" flat>
+    <Card tone={tones.neutral} title="Pengukuran otomatis" flat>
       {ITEMS.map((item) => {
         const state = props.states?.[item.key] ?? 'unknown';
         const available = state === 'on' || state === 'off';

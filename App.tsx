@@ -354,6 +354,8 @@ export default function App() {
         goals={settings.goals}
         gender={settings.profile.gender}
         syncing={dayData.syncing}
+        signedIn={account.session !== null}
+        serviceInfo={[]}
         pressures={dayData.pressures}
         live={connection.live}
         liveBpm={connection.liveBpm}
@@ -378,6 +380,9 @@ export default function App() {
           onStepChange={setOnboardingStep}
           initial={settings.profile}
           onRequestBluetooth={requestBluetoothPermissions}
+          privacyUrl={remote.privacyUrl}
+          termsUrl={remote.termsUrl}
+          onOpenUrl={(url) => void openInApp(url)}
           onFinish={(draft) => void finishOnboarding(draft)}
         />
       );

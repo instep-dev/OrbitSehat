@@ -6,7 +6,7 @@ import {
   BigValue,
   Button,
   Card,
-  Chip,
+  SegmentedSlider,
   CompareBars,
   DayBars,
   Icon,
@@ -129,17 +129,12 @@ export function MetricDetail(props: MetricDetailProps) {
       {/* Tombol periode hanya di tab Riwayat (tanpa onBack). Halaman detail dari kartu Beranda
           selalu menampilkan hari ini - lihat juga onOpenMetric di App.tsx yang mengembalikan hari ke 0. */}
       {hasHistory && !props.onBack ? (
-        <View style={styles.days}>
-          {RANGE_OPTIONS.map((option) => (
-            <Chip
-              key={option.key}
-              label={option.label}
-              active={option.key === range}
-              onPress={() => void selectRange(option.key)}
-              disabled={busy}
-            />
-          ))}
-        </View>
+        <SegmentedSlider
+          options={RANGE_OPTIONS.map((option) => ({ key: option.key, label: option.label }))}
+          value={range}
+          onChange={(key) => void selectRange(key as RangeKey)}
+          disabled={busy}
+        />
       ) : null}
 
       {comparing ? (
@@ -377,7 +372,6 @@ const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 110 },
   header: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
   title: { flex: 1, fontSize: 20, fontWeight: '800', color: colors.ink, marginLeft: 12 },
-  days: { flexDirection: 'row', marginBottom: 14 },
   loading: { flexDirection: 'row', alignItems: 'center', paddingVertical: 18 },
   loadingText: { marginLeft: 10, color: colors.muted, fontSize: 13 },
   readingRow: {

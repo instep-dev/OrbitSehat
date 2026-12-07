@@ -23,8 +23,8 @@ export const REMOTE_CONFIG_PATH = 'api/v1/orbita/config';
  */
 export const DEFAULT_REMOTE_CONFIG: RemoteConfig = {
   helpUrl: 'https://epicsehat.com',
-  privacyUrl: null,
-  termsUrl: null,
+  privacyUrl: 'https://epicsehat.com/orbita/privacy',
+  termsUrl: 'https://epicsehat.com/orbita/terms',
   feedbackEmail: null,
   notes: [],
 };

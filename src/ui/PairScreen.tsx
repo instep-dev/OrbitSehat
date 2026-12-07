@@ -2,8 +2,7 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from '
 
 import { APP_NAME } from '../branding';
 import type { Phase, ScannedDevice } from '../hooks/useDeviceConnection';
-import { AppVersionInfo } from './AppVersionInfo';
-import { Button, Footer, Icon } from './components';
+import { Button, Icon } from './components';
 import { colors, heroGradient } from './theme';
 
 /** Layar pindai & pilih perangkat. Salah satu layar biasa - bisa dibuka dan ditutup kapan saja, tanpa memengaruhi tab. */
@@ -60,12 +59,6 @@ export function PairScreen(props: {
               ) : null}
             </View>
             {props.devices.length > 0 ? <Text style={styles.listTitle}>Perangkat di sekitar</Text> : null}
-          </>
-        }
-        ListFooterComponent={
-          <>
-            <Footer />
-            <AppVersionInfo />
           </>
         }
         renderItem={({ item }) => (

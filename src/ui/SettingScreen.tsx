@@ -4,18 +4,17 @@ import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-nat
 import type { BandType } from '../bands/types';
 import type { RemoteConfig } from '../config/remoteConfig';
 import type { Battery } from '../domain/Battery';
-import { DEFAULT_GOALS, type Goals } from '../domain/goalsRules';
+import { type Goals } from '../domain/goalsRules';
 import { defaultStepLengthCm, type Gender, type UserProfile } from '../domain/profileRules';
 import type { PermissionState, PermissionStatuses } from '../permissions';
 import { Button, Icon } from './components';
 import { ChoiceDialog, NumberFieldsDialog } from './SettingEditors';
-import { MenuRow, SettingCard } from './settingParts';
+import { InfoSection, MenuRow, SettingCard } from './settingParts';
 import {
   DEFAULT_STEP_LEVEL_TEXTS,
   batteryIconName,
   formatProfileValue,
   formatSleepGoal,
-  formatStepLevels,
   parseProfileField,
   parseSleepHours,
   parseStepLevels,
@@ -27,10 +26,10 @@ import { brand, colors, tones } from './theme';
 type Editing = null | 'gender' | ProfileFieldKey | 'stepLevels' | 'sleep';
 
 const PROFILE_FIELDS: { key: ProfileFieldKey; title: string; label: string; icon: Parameters<typeof MenuRow>[0]['icon'] }[] = [
-  { key: 'birthYear', title: 'Ubah tahun lahir', label: 'Tahun lahir', icon: 'cake-variant-outline' },
-  { key: 'weightKg', title: 'Ubah berat badan', label: 'Berat badan (kg)', icon: 'scale-bathroom' },
-  { key: 'heightCm', title: 'Ubah tinggi badan', label: 'Tinggi badan (cm)', icon: 'human-male-height' },
-  { key: 'stepLengthCm', title: 'Ubah estimasi panjang langkah', label: 'Panjang langkah (cm)', icon: 'shoe-print' },
+  { key: 'birthYear', title: 'Tahun lahir', label: 'Tahun lahir', icon: 'cake-variant-outline' },
+  { key: 'weightKg', title: 'Berat badan', label: 'Berat badan (kg)', icon: 'scale-bathroom' },
+  { key: 'heightCm', title: 'Tinggi badan', label: 'Tinggi badan (cm)', icon: 'human-male-height' },
+  { key: 'stepLengthCm', title: 'Panjang langkah', label: 'Panjang langkah (cm)', icon: 'shoe-print' },
 ];
 
 const mintTone = { ...tones.neutral, accent: brand.mint };
@@ -86,8 +85,6 @@ export function SettingScreen(props: SettingScreenProps) {
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <Text style={styles.screenTitle}>Setting</Text>
-
       <DeviceCard {...props} />
       {props.batteryNotice}
 
@@ -95,7 +92,7 @@ export function SettingScreen(props: SettingScreenProps) {
         <MenuRow
           first
           icon="gender-male-female"
-          title="Ubah jenis kelamin"
+          title="Jenis kelamin"
           value={formatProfileValue(profile, 'gender')}
           onPress={() => setEditing('gender')}
         />
@@ -114,8 +111,8 @@ export function SettingScreen(props: SettingScreenProps) {
         <MenuRow
           first
           icon="flag-checkered"
-          title="Target langkah harian"
-          value={formatStepLevels(goals)}
+          title="Target langkah"
+          value={goals.stepLevels[1].toLocaleString('id-ID')}
           onPress={() => setEditing('stepLevels')}
         />
         <MenuRow icon="sleep" title="Target tidur" value={formatSleepGoal(goals)} onPress={() => setEditing('sleep')} />
@@ -164,18 +161,11 @@ export function SettingScreen(props: SettingScreenProps) {
         <MenuRow icon="information-outline" title="Tentang Orbita" onPress={props.onOpenAbout} />
       </SettingCard>
 
-      <SettingCard title="Info & Catatan">
-        {props.remote.notes.length === 0 ? (
-          <Text style={styles.notePlaceholder}>Belum ada info atau catatan.</Text>
-        ) : (
-          props.remote.notes.map((note, index) => (
-            <Text key={index} style={styles.note}>
-              {note}
-            </Text>
-          ))
-        )}
-        <View style={styles.noteSpacer} />
-      </SettingCard>
+      <InfoSection
+        title="Info & Catatan"
+        lines={props.remote.notes}
+        emptyText="Belum ada info atau catatan."
+      />
 
       {editing === 'gender' ? (
         <ChoiceDialog<Gender>
@@ -227,7 +217,7 @@ export function SettingScreen(props: SettingScreenProps) {
 
       {editing === 'stepLevels' ? (
         <NumberFieldsDialog
-          title="Target langkah harian"
+          title="Target langkah"
           lead="Tiga level target. Level berikutnya menjadi target setelah level sebelumnya tercapai."
           fields={goals.stepLevels.map((level, index) => ({
             key: String(index),
@@ -245,7 +235,7 @@ export function SettingScreen(props: SettingScreenProps) {
           }}
           onCancel={close}
           shortcut={{
-            label: `Kembalikan bawaan (${formatStepLevels(DEFAULT_GOALS)})`,
+            label: 'Set Rekomendasi',
             compute: () => Object.fromEntries(DEFAULT_STEP_LEVEL_TEXTS.map((text, index) => [String(index), text])),
           }}
         />
@@ -321,7 +311,7 @@ function DeviceCard(props: SettingScreenProps) {
 
       <View style={styles.deviceActions}>
         {props.connected ? (
-          <Button label="Putuskan perangkat" onPress={props.onDisconnect} tone={tones.neutral} variant="outline" />
+          <Button label="Putuskan perangkat" onPress={props.onDisconnect} tone={tones.neutral} variant="outline" compact />
         ) : hasDevice ? (
           <>
             <Button label="Sambungkan" icon="bluetooth-connect" onPress={props.onReconnect} tone={mintTone} textColor={brand.navy} />
@@ -338,7 +328,6 @@ function DeviceCard(props: SettingScreenProps) {
 
 const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 110 },
-  screenTitle: { fontSize: 22, fontWeight: '800', color: colors.ink, marginBottom: 14 },
   cardTitle: { fontSize: 15, fontWeight: '800', color: brand.navy, marginBottom: 10 },
   deviceCard: {
     backgroundColor: colors.surface,
@@ -368,7 +357,4 @@ const styles = StyleSheet.create({
   batteryText: { fontSize: 12, fontWeight: '800', color: brand.navy },
   deviceActions: { marginTop: 14 },
   actionGap: { height: 8 },
-  notePlaceholder: { fontSize: 13, color: colors.muted, paddingVertical: 8 },
-  note: { fontSize: 13, color: colors.ink, lineHeight: 19, paddingVertical: 6 },
-  noteSpacer: { height: 8 },
 });

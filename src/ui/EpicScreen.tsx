@@ -3,7 +3,7 @@ import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AccountCard, type AccountCardProps } from './Account';
 import { Button, Footer } from './components';
 import { MenuRow, SettingCard } from './settingParts';
-import { brand, colors } from './theme';
+import { colors } from './theme';
 
 /**
  * Tab Epic. Belum masuk: tombol masuk dan ajakan "ingin dipantau". Sudah masuk:
@@ -23,7 +23,6 @@ export function EpicScreen(props: AccountCardProps & { onSignOut: () => void }) 
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <Text style={styles.title}>Epic</Text>
       <AccountCard {...props} />
 
       {props.session ? (
@@ -51,7 +50,6 @@ export function EpicScreen(props: AccountCardProps & { onSignOut: () => void }) 
 
 const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 110 },
-  title: { fontSize: 22, fontWeight: '800', color: brand.navy, marginBottom: 14 },
   placeholder: { fontSize: 13, color: colors.muted, lineHeight: 19 },
   signOut: { marginTop: 8 },
 });

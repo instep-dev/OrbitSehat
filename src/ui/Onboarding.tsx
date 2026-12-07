@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 
 import { APP_NAME } from '../branding';
 import { defaultStepLengthCm, type Gender, type UserProfile } from '../domain/profileRules';
 import { Button, Icon } from './components';
+import type { IconName } from './metrics';
 import {
   birthYearState,
   bodyStepCanContinue,
@@ -15,6 +16,22 @@ import {
 import { brand, colors, tones } from './theme';
 
 const mintTone = { ...tones.neutral, accent: brand.mint };
+
+// Ilustrasi sementara berupa ikon; diganti gambar saat asetnya siap.
+const STEP_ICONS: Record<OnboardingStep, IconName> = {
+  welcome: 'hand-wave-outline',
+  gender: 'gender-male-female',
+  birthYear: 'cake-variant-outline',
+  body: 'scale-bathroom',
+  stepLength: 'shoe-print',
+  bluetooth: 'bluetooth-connect',
+};
+
+// Isian bawaan: nilai umum yang bisa langsung diterima atau diubah pengguna.
+const DEFAULT_GENDER: Gender = 'male';
+const DEFAULT_AGE_YEARS = 35;
+const DEFAULT_WEIGHT_KG = 60;
+const DEFAULT_HEIGHT_CM = 165;
 
 /**
  * Onboarding pertama kali: profil singkat (disimpan hanya di ponsel) lalu izin
@@ -29,13 +46,23 @@ export function Onboarding(props: {
   initial: UserProfile;
   /** Minta izin Bluetooth sistem; true bila diberikan. */
   onRequestBluetooth: () => Promise<boolean>;
+  /** Alamat Privacy Policy dan Term of Use; null = belum tersedia. */
+  privacyUrl: string | null;
+  termsUrl: string | null;
+  onOpenUrl: (url: string | null) => void;
   onFinish: (draft: Partial<UserProfile>) => void;
 }) {
-  const [gender, setGender] = useState<Gender | null>(props.initial.gender);
-  const [birthYearText, setBirthYearText] = useState(props.initial.birthYear?.toString() ?? '');
-  const [weightText, setWeightText] = useState(props.initial.weightKg?.toString() ?? '');
-  const [heightText, setHeightText] = useState(props.initial.heightCm?.toString() ?? '');
+  const { height: screenHeight } = useWindowDimensions();
+  const [agreed, setAgreed] = useState(false);
+  const [gender, setGender] = useState<Gender | null>(props.initial.gender ?? DEFAULT_GENDER);
+  const [birthYearText, setBirthYearText] = useState(
+    (props.initial.birthYear ?? new Date().getFullYear() - DEFAULT_AGE_YEARS).toString(),
+  );
+  const [weightText, setWeightText] = useState((props.initial.weightKg ?? DEFAULT_WEIGHT_KG).toString());
+  const [heightText, setHeightText] = useState((props.initial.heightCm ?? DEFAULT_HEIGHT_CM).toString());
   const [stepText, setStepText] = useState(props.initial.stepLengthCm?.toString() ?? '');
+  // Perkiraan panjang langkah dihitung ulang saat masuk langkahnya, kecuali sudah diubah pengguna.
+  const [stepEdited, setStepEdited] = useState(props.initial.stepLengthCm != null);
   const [bluetooth, setBluetooth] = useState<'granted' | 'denied' | null>(null);
   const [asking, setAsking] = useState(false);
 
@@ -44,9 +71,9 @@ export function Onboarding(props: {
 
   // Perkiraan panjang langkah dari tinggi badan, hanya bila belum diisi.
   useEffect(() => {
-    if (props.step !== 'stepLength' || stepText !== '') return;
+    if (props.step !== 'stepLength' || stepEdited) return;
     const height = parseNumberInput(heightText);
-    if (height !== null) setStepText(String(defaultStepLengthCm(height, gender)));
+    setStepText(height !== null ? String(defaultStepLengthCm(height, gender)) : '');
     // Hanya saat masuk ke langkah ini.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.step]);
@@ -76,7 +103,10 @@ export function Onboarding(props: {
       setWeightText('');
       setHeightText('');
     }
-    if (props.step === 'stepLength') setStepText('');
+    if (props.step === 'stepLength') {
+      setStepText('');
+      setStepEdited(true);
+    }
     next();
   };
 
@@ -101,10 +131,32 @@ export function Onboarding(props: {
   switch (props.step) {
     case 'welcome':
       title = `Selamat datang di ${APP_NAME}`;
-      lead =
-        'Beberapa pertanyaan singkat membantu menyesuaikan tampilan. Semua jawaban hanya tersimpan di ponsel Anda dan bisa diubah kapan saja di Setting.';
       primaryLabel = 'Mulai';
       skippable = false;
+      canContinue = agreed;
+      body = (
+        <Pressable
+          onPress={() => setAgreed((value) => !value)}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: agreed }}
+          style={styles.agree}
+        >
+          <View style={[styles.checkbox, agreed && styles.checkboxOn]}>
+            {agreed ? <Icon name="check" size={16} color={brand.navy} /> : null}
+          </View>
+          <Text style={styles.agreeText}>
+            Saya menyetujui{' '}
+            <Text style={styles.link} onPress={() => props.onOpenUrl(props.privacyUrl)}>
+              Privacy Policy
+            </Text>{' '}
+            dan{' '}
+            <Text style={styles.link} onPress={() => props.onOpenUrl(props.termsUrl)}>
+              Term of Use
+            </Text>{' '}
+            {APP_NAME}.
+          </Text>
+        </Pressable>
+      );
       break;
     case 'gender':
       title = 'Jenis kelamin';
@@ -183,7 +235,10 @@ export function Onboarding(props: {
         <Field
           label="Panjang langkah (cm)"
           value={stepText}
-          onChange={setStepText}
+          onChange={(text) => {
+            setStepText(text);
+            setStepEdited(true);
+          }}
           placeholder="mis. 70"
           invalid={state === 'invalid'}
           error="Panjang langkah harus antara 20 dan 150 cm."
@@ -192,19 +247,19 @@ export function Onboarding(props: {
       break;
     }
     case 'bluetooth':
-      title = 'Izin Bluetooth';
+      title = 'Setting Bluetooth';
       lead = `${APP_NAME} memakai Bluetooth untuk mencari dan membaca data dari perangkat Anda. Langkah berikutnya: memasangkan perangkat.`;
-      primaryLabel = 'Selesai dan pasangkan perangkat';
+      primaryLabel = 'Pasangkan Perangkat';
       skippable = false;
       body = (
         <>
           <Button
-            label={asking ? 'Meminta izin...' : 'Izinkan Bluetooth'}
-            icon="bluetooth"
+            label={asking ? 'Memeriksa...' : 'Setting Bluetooth'}
+            icon="cog-outline"
             onPress={() => void askBluetooth()}
             disabled={asking || bluetooth === 'granted'}
-            tone={mintTone}
-            textColor={brand.navy}
+            tone={tones.neutral}
+            variant="outline"
           />
           {bluetooth === 'granted' ? <Text style={styles.ok}>Izin diberikan.</Text> : null}
           {bluetooth === 'denied' ? (
@@ -219,7 +274,7 @@ export function Onboarding(props: {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <ScrollView contentContainerStyle={[styles.content, { minHeight: screenHeight }]} keyboardShouldPersistTaps="handled">
       <View style={styles.topRow}>
         {back ? (
           <Pressable onPress={back} hitSlop={12} accessibilityRole="button" accessibilityLabel="Kembali">
@@ -233,10 +288,18 @@ export function Onboarding(props: {
         </Text>
       </View>
 
+      {/* Ilustrasi mengisi sepertiga atas, sehingga label dan isian berada di sekitar dua pertiga tinggi layar. */}
+      <View style={[styles.illustration, { height: screenHeight * 0.3 }]}>
+        <View style={styles.illustrationCircle}>
+          <Icon name={STEP_ICONS[props.step]} size={72} color={brand.navy} />
+        </View>
+      </View>
+
       <Text style={styles.title}>{title}</Text>
-      <Text style={styles.lead}>{lead}</Text>
+      {lead ? <Text style={styles.lead}>{lead}</Text> : null}
       <View style={styles.body}>{body}</View>
 
+      <View style={styles.spacer} />
       <View style={styles.actions}>
         <Button
           label={primaryLabel}
@@ -246,7 +309,7 @@ export function Onboarding(props: {
           textColor={brand.navy}
         />
         {skippable ? (
-          <Pressable onPress={skip} hitSlop={10} accessibilityRole="button" style={styles.skip}>
+          <Pressable onPress={skip} hitSlop={8} accessibilityRole="button" style={styles.skip}>
             <Text style={styles.skipText}>Lewati</Text>
           </Pressable>
         ) : null}
@@ -283,13 +346,38 @@ function Field(props: {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 20, paddingBottom: 40 },
+  content: { padding: 20, paddingBottom: 28 },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   backSpacer: { width: 26, height: 26 },
   progress: { fontSize: 12, fontWeight: '700', color: colors.muted },
-  title: { fontSize: 26, fontWeight: '800', color: brand.navy, marginTop: 28 },
+  title: { fontSize: 26, fontWeight: '800', color: brand.navy, marginTop: 8 },
   lead: { fontSize: 14, color: colors.muted, lineHeight: 21, marginTop: 8 },
-  body: { marginTop: 24 },
+  body: { marginTop: 20 },
+  illustration: { alignItems: 'center', justifyContent: 'center' },
+  illustrationCircle: {
+    width: 140,
+    height: 140,
+    borderRadius: 70,
+    backgroundColor: brand.mint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  spacer: { flexGrow: 1, minHeight: 24 },
+  agree: { flexDirection: 'row', alignItems: 'flex-start' },
+  checkbox: {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: colors.muted,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+    marginTop: 1,
+  },
+  checkboxOn: { backgroundColor: brand.mint, borderColor: brand.navy },
+  agreeText: { flex: 1, fontSize: 14, color: colors.ink, lineHeight: 22 },
+  link: { color: '#1c6dd0', fontWeight: '700', textDecorationLine: 'underline' },
   choices: { flexDirection: 'row', gap: 12 },
   choice: {
     flex: 1,
@@ -318,7 +406,16 @@ const styles = StyleSheet.create({
   error: { fontSize: 12, color: colors.danger, marginTop: 4 },
   ok: { fontSize: 13, fontWeight: '700', color: tones.activity.accent, marginTop: 12 },
   warn: { fontSize: 13, color: tones.stress.ink, lineHeight: 19, marginTop: 12 },
-  actions: { marginTop: 28 },
-  skip: { alignSelf: 'center', marginTop: 14, paddingVertical: 6 },
-  skipText: { fontSize: 14, color: colors.muted, textDecorationLine: 'underline' },
+  actions: { marginTop: 8 },
+  // Tombol kecil selebar katanya, abu-abu, di bawah tombol utama.
+  skip: {
+    alignSelf: 'center',
+    marginTop: 12,
+    paddingVertical: 6,
+    paddingHorizontal: 18,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.faint,
+  },
+  skipText: { fontSize: 13, fontWeight: '600', color: colors.muted },
 });

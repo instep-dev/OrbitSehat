@@ -6,6 +6,7 @@ import type { Goals } from '../storage/goals';
 import { activityLevel } from './activityLevel';
 import { ActivityReportCard } from './ActivityReportCard';
 import { Card, Subtitle } from './components';
+import { InfoSection } from './settingParts';
 import { heroKeyFor } from './hero';
 import { HISTORY_DAYS } from '../domain/dayKey';
 import { METRICS, longDate, pad, stepTotals, type MetricKey } from './metrics';
@@ -29,7 +30,6 @@ const HERO_IMAGES = {
 } as const;
 // Gambar hero berukuran 896x1200 (potret).
 const HERO_ASPECT = 1200 / 896;
-const HERO_HEIGHT = 290;
 const PAGE_PADDING = 16;
 const TILE_GAP = 12;
 
@@ -40,6 +40,10 @@ export interface DashboardProps {
   /** Menentukan gambar hero; null = belum diisi. */
   gender: Gender | null;
   syncing: boolean;
+  /** Sudah masuk ke EpicSehat; menentukan Leaderboard (ya) atau Achievement (belum). */
+  signedIn: boolean;
+  /** Isi Info Layanan; kosong = placeholder. */
+  serviceInfo: string[];
   pressures: PressureEstimate[];
   live: LiveMeasurement;
   liveBpm: number | null;
@@ -60,7 +64,9 @@ function greeting(): string {
 /** Halaman Sehat: hero, raport aktivitas, leaderboard (placeholder), dan kartu parameter 2 kolom. */
 export function Dashboard(props: DashboardProps) {
   const now = new Date();
-  const { width } = useWindowDimensions();
+  const { width, height: screenHeight } = useWindowDimensions();
+  // Kartu raport berada sekitar tengah layar, jadi hero setinggi ~40% layar.
+  const heroHeight = Math.max(280, Math.round(screenHeight * 0.4));
   const tileSize = Math.floor((width - PAGE_PADDING * 2 - TILE_GAP) / 2);
   const today = props.days[0] ?? null;
   const priorDays = Array.from({ length: HISTORY_DAYS - 1 }, (_, index) => props.days[index + 1]).filter(
@@ -73,7 +79,7 @@ export function Dashboard(props: DashboardProps) {
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={props.syncing} onRefresh={props.onRefresh} />}
     >
-      <View style={styles.hero}>
+      <View style={[styles.hero, { height: heroHeight }]}>
         <Image
           source={HERO_IMAGES[heroKeyFor(props.gender, now)]}
           style={{ position: 'absolute', left: 0, top: -width * 0.08, width, height: width * HERO_ASPECT }}
@@ -95,9 +101,15 @@ export function Dashboard(props: DashboardProps) {
           onPress={() => props.onOpenMetric('activity')}
         />
 
-        <Card tone={tones.neutral} title="Leaderboard" icon="trophy-outline" flat>
-          <Subtitle>Segera hadir: bandingkan langkah Anda dengan pengguna lain.</Subtitle>
-        </Card>
+        {props.signedIn ? (
+          <Card tone={tones.neutral} title="Leaderboard" icon="trophy-outline" flat>
+            <Subtitle>Segera hadir: bandingkan langkah Anda dengan pengguna lain.</Subtitle>
+          </Card>
+        ) : (
+          <Card tone={tones.neutral} title="Achievement" icon="medal-outline" flat>
+            <Subtitle>Segera hadir: kumpulkan pencapaian dari aktivitas harian Anda.</Subtitle>
+          </Card>
+        )}
 
         <View style={styles.grid}>
           {TILE_ORDER.map((key) => {
@@ -123,6 +135,13 @@ export function Dashboard(props: DashboardProps) {
             );
           })}
         </View>
+
+        <InfoSection
+          title="Info Layanan"
+          lines={props.serviceInfo}
+          emptyText="Belum ada info layanan."
+          minHeight={tileSize * 0.6}
+        />
       </View>
     </ScrollView>
   );
@@ -130,7 +149,7 @@ export function Dashboard(props: DashboardProps) {
 
 const styles = StyleSheet.create({
   content: { paddingBottom: 110 },
-  hero: { height: HERO_HEIGHT, overflow: 'hidden', backgroundColor: '#e6f0e8' },
+  hero: { overflow: 'hidden', backgroundColor: '#e6f0e8' },
   heroFade: {
     position: 'absolute',
     left: 0,
@@ -140,10 +159,26 @@ const styles = StyleSheet.create({
     backgroundImage: `linear-gradient(180deg, rgba(242, 245, 250, 0) 0%, ${colors.background} 100%)`,
   },
   // Ruang di atas untuk badge status yang melayang di puncak halaman.
-  heroText: { paddingHorizontal: PAGE_PADDING, paddingTop: 56 },
-  greeting: { fontSize: 26, fontWeight: '800', color: brand.navy },
-  heroDate: { fontSize: 14, color: brand.navy, opacity: 0.75, marginTop: 2 },
+  heroText: { paddingHorizontal: PAGE_PADDING, paddingTop: 40 },
+  // Bayangan putih supaya teks terbaca di atas gambar.
+  greeting: {
+    fontSize: 26,
+    fontWeight: '800',
+    color: brand.navy,
+    textShadowColor: '#ffffff',
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 8,
+  },
+  heroDate: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: brand.navy,
+    marginTop: 2,
+    textShadowColor: '#ffffff',
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 8,
+  },
   // Kartu raport sedikit menimpa bagian bawah hero.
-  page: { paddingHorizontal: PAGE_PADDING, marginTop: -36 },
+  page: { paddingHorizontal: PAGE_PADDING },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: TILE_GAP },
 });

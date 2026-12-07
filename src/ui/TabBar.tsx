@@ -10,7 +10,7 @@ export type TabKey = 'sehat' | 'jurnal' | 'epic' | 'setting';
 const TABS: { key: TabKey; label: string; icon: IconName }[] = [
   { key: 'sehat', label: 'Sehat', icon: 'heart-pulse' },
   { key: 'jurnal', label: 'Jurnal', icon: 'notebook-outline' },
-  { key: 'epic', label: 'Epic', icon: 'hospital-box-outline' },
+  { key: 'epic', label: 'Epic', icon: 'orbit' },
   { key: 'setting', label: 'Setting', icon: 'cog-outline' },
 ];
 
