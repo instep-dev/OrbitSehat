@@ -9,8 +9,6 @@ export type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 export type MetricKey = 'activity' | 'heart' | 'spo2' | 'hrv' | 'stress' | 'pressure' | 'sleep';
 
-export const STEP_GOAL = 8000;
-
 export interface MetricInfo {
   key: MetricKey;
   title: string;

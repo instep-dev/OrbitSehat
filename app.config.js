@@ -6,9 +6,12 @@ const IS_DEV = process.env.APP_VARIANT === 'development';
 
 module.exports = {
   expo: {
-    name: IS_DEV ? 'OrbitSehat Dev' : 'OrbitSehat',
+    name: IS_DEV ? 'Orbita Dev' : 'Orbita',
     slug: 'orbitsehat',
-    version: '1.0.0',
+    // Dinaikkan dari 1.0.0 karena runtimeVersion memakai policy 'appVersion': build ini menambah
+    // modul native (splash, web-browser, application, font, izin notifikasi), jadi update OTA
+    // yang memakainya tidak boleh sampai ke APK 1.0.0 lama yang belum punya modul itu.
+    version: '1.1.0',
     orientation: 'portrait',
     icon: './assets/icon.png',
     userInterfaceStyle: 'light',
@@ -18,7 +21,13 @@ module.exports = {
     },
     android: {
       package: IS_DEV ? 'com.orbitsehat.app.dev' : 'com.orbitsehat.app',
-      permissions: ['android.permission.BLUETOOTH', 'android.permission.BLUETOOTH_ADMIN', 'android.permission.BLUETOOTH_CONNECT'],
+      permissions: [
+        'android.permission.BLUETOOTH',
+        'android.permission.BLUETOOTH_ADMIN',
+        'android.permission.BLUETOOTH_CONNECT',
+        // Android 13+: dideklarasikan sekarang agar tidak butuh APK baru saat notifikasi dipakai nanti.
+        'android.permission.POST_NOTIFICATIONS',
+      ],
       adaptiveIcon: {
         backgroundColor: '#E6F4FE',
         foregroundImage: './assets/android-icon-foreground.png',
@@ -36,11 +45,32 @@ module.exports = {
         {
           isBackgroundEnabled: false,
           neverForLocation: true,
-          bluetoothAlwaysPermission: 'OrbitSehat memakai Bluetooth untuk membaca data kesehatan dari perangkat Anda.',
+          bluetoothAlwaysPermission: 'Orbita memakai Bluetooth untuk membaca data kesehatan dari perangkat Anda.',
         },
       ],
       'expo-dev-client',
-      'expo-font',
+      [
+        'expo-font',
+        {
+          // Font condensed untuk angka besar di kartu parameter; ditanam di build native supaya
+          // tersedia sejak frame pertama (tanpa kedip font cadangan).
+          fonts: [
+            './node_modules/@expo-google-fonts/barlow-condensed/600SemiBold/BarlowCondensed_600SemiBold.ttf',
+            './node_modules/@expo-google-fonts/barlow-condensed/700Bold/BarlowCondensed_700Bold.ttf',
+          ],
+        },
+      ],
+      [
+        'expo-splash-screen',
+        {
+          // PLACEHOLDER: ganti assets/orbita-splash-placeholder.png dengan logo Orbita.
+          image: './assets/orbita-splash-placeholder.png',
+          imageWidth: 240,
+          resizeMode: 'contain',
+          backgroundColor: '#91FAD3',
+        },
+      ],
+      'expo-web-browser',
       'expo-secure-store',
       'expo-background-task',
       [

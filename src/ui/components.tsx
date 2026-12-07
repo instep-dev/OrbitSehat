@@ -3,6 +3,7 @@ import type { ElementRef, ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { APP_NAME, DEVELOPER_NAME } from '../branding';
 import type { IconName } from './metrics';
 import { brand, colors, type Tone } from './theme';
 
@@ -356,7 +357,9 @@ export function Footer() {
         <Text style={styles.footerLinkText}>Daftar di epicsehat.com</Text>
         <Icon name="open-in-new" size={15} color="#1c6dd0" />
       </Pressable>
-      <Text style={styles.footerCredit}>OrbitSehat dikembangkan oleh Instep Digital.</Text>
+      <Text style={styles.footerCredit}>
+        {APP_NAME} dikembangkan oleh {DEVELOPER_NAME}.
+      </Text>
     </View>
   );
 }

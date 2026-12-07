@@ -4,10 +4,8 @@ import { useEffect, useState } from 'react';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { FORGOT_PASSWORD_URL, type Session, type SyncStatus } from '../api/client';
-import type { Battery } from '../domain/Battery';
-import { AppVersionInfo } from './AppVersionInfo';
-import { AutoMeasureCard, type AutoMeasureCardProps } from './AutoMeasureCard';
-import { Button, Card, Footer, Icon, Subtitle } from './components';
+import { APP_NAME } from '../branding';
+import { Button, Card, Icon, Subtitle } from './components';
 import { pad } from './metrics';
 import { brand, colors, tones } from './theme';
 
@@ -128,7 +126,7 @@ export function ConsentScreen(props: {
     <ScrollView contentContainerStyle={styles.content}>
       <Header title="Persetujuan berbagi data" onBack={props.onBack} />
       <Text style={styles.lead}>
-        Dengan menyetujui, OrbitSehat mengirim data berikut dari perangkat Anda ke EpicSehat, untuk dilihat dokter dan
+        Dengan menyetujui, {APP_NAME} mengirim data berikut dari perangkat Anda ke EpicSehat, untuk dilihat dokter dan
         staf medis di klinik Anda:
       </Text>
       {SHARED_DATA.map((item) => (
@@ -158,7 +156,7 @@ export function ConsentScreen(props: {
 }
 
 /**
- * Ajakan menonaktifkan optimisasi baterai untuk OrbitSehat, supaya layanan
+ * Ajakan menonaktifkan optimisasi baterai untuk Orbita, supaya layanan
  * sinkron latar belakang tidak dihentikan paksa sistem (umum terjadi di
  * Android buatan Xiaomi/Oppo/Vivo/Samsung dkk.). Hanya tampil di Android dan
  * hanya ketika optimisasi memang masih aktif untuk aplikasi ini.
@@ -187,7 +185,7 @@ export function BatteryOptimizationNotice() {
       <View style={styles.batteryText}>
         <Text style={styles.batteryTitle}>Sinkron latar belakang bisa jadi jarang</Text>
         <Text style={styles.batteryBody}>
-          Nonaktifkan optimisasi baterai untuk OrbitSehat agar sistem Android lebih sering mengizinkan pengiriman
+          Nonaktifkan optimisasi baterai untuk {APP_NAME} agar sistem Android lebih sering mengizinkan pengiriman
           data ke EpicSehat saat aplikasi tidak dibuka.
         </Text>
         <Pressable onPress={() => void notifee.openBatteryOptimizationSettings()} hitSlop={8}>
@@ -210,7 +208,6 @@ export interface AccountCardProps {
   onConsent: () => void;
   onRetry: () => void;
   onUpload: () => void;
-  onLogout: () => void;
 }
 
 /** Kartu beranda: keadaan sambungan ke EpicSehat dan aksi berikutnya. */
@@ -239,11 +236,6 @@ export function AccountCard(props: AccountCardProps) {
     );
   }
 
-  const logout = (
-    <Pressable onPress={props.onLogout} hitSlop={10} accessibilityRole="button" style={styles.logout}>
-      <Text style={styles.logoutText}>Keluar dari akun</Text>
-    </Pressable>
-  );
   const signedIn = <Text style={styles.signedIn}>Masuk sebagai {props.session.patientName}</Text>;
   const error = props.error ? <Text style={styles.cardError}>{props.error}</Text> : null;
 
@@ -256,7 +248,7 @@ export function AccountCard(props: AccountCardProps) {
         footer={
           <>
             <Button label="Coba lagi" onPress={props.onRetry} tone={tone} variant="outline" />
-            {logout}
+
           </>
         }
       >
@@ -275,7 +267,7 @@ export function AccountCard(props: AccountCardProps) {
         footer={
           <>
             <Button label="Beri persetujuan" onPress={props.onConsent} tone={tone} />
-            {logout}
+
           </>
         }
       >
@@ -288,7 +280,7 @@ export function AccountCard(props: AccountCardProps) {
 
   if (!props.status.syncEnabled) {
     return (
-      <Card tone={tone} title="EpicSehat" flat icon="cloud-upload-outline" footer={logout}>
+      <Card tone={tone} title="EpicSehat" flat icon="cloud-upload-outline" >
         {signedIn}
         <Subtitle>Pengiriman data untuk akun ini sedang dinonaktifkan. Hubungi klinik Anda.</Subtitle>
         {error}
@@ -311,7 +303,7 @@ export function AccountCard(props: AccountCardProps) {
             variant="outline"
             disabled={props.uploading}
           />
-          {logout}
+
         </>
       }
     >
@@ -329,53 +321,6 @@ export function AccountCard(props: AccountCardProps) {
   );
 }
 
-export interface AccountScreenProps extends AccountCardProps {
-  deviceName: string;
-  battery: Battery | null;
-  /** Dipindahkan dari hero card Beranda, lihat Dashboard.tsx. */
-  syncing: boolean;
-  lastSyncedAt: Date | null;
-  /** Ajakan menonaktifkan optimisasi baterai, lihat BatteryOptimizationNotice. */
-  batteryNotice?: ReactNode;
-  /** Saklar pengukuran otomatis di perangkat - hanya untuk band yang mendukungnya (AirFit Pro); tanpa ini kartunya tidak tampil. */
-  autoMeasure?: AutoMeasureCardProps;
-  onDisconnect: () => void;
-}
-
-/** Tab "Akun": perangkat tersambung (mode, baterai, status sinkron) dan status EpicSehat. */
-export function AccountScreen(props: AccountScreenProps) {
-  return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <Text style={styles.screenTitle}>Akun & Perangkat</Text>
-
-      <View style={styles.deviceCard}>
-        <Text style={styles.label}>Perangkat tersambung</Text>
-        <View style={styles.deviceNameRow}>
-          <View style={styles.onlineDot} />
-          <Text style={styles.deviceName}>{props.deviceName}</Text>
-        </View>
-        <Text style={styles.deviceBattery}>
-          Baterai {props.battery ? `${props.battery.percent}%${props.battery.charging ? ' (mengisi)' : ''}` : '...'}
-        </Text>
-        <Text style={styles.syncStatus}>
-          {props.syncing
-            ? 'Menyinkronkan data dari perangkat...'
-            : props.lastSyncedAt
-              ? `Sinkron terakhir ${timeOf(props.lastSyncedAt)}`
-              : 'Belum disinkronkan'}
-        </Text>
-        <Button label="Putuskan perangkat" onPress={props.onDisconnect} tone={tones.neutral} variant="outline" />
-      </View>
-
-      {props.batteryNotice}
-      {props.autoMeasure ? <AutoMeasureCard {...props.autoMeasure} /> : null}
-      <AccountCard {...props} />
-      <Footer />
-      <AppVersionInfo />
-    </ScrollView>
-  );
-}
-
 const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 110 },
   screenTitle: { fontSize: 22, fontWeight: '800', color: colors.ink, marginBottom: 14 },
@@ -390,6 +335,9 @@ const styles = StyleSheet.create({
   },
   deviceNameRow: { flexDirection: 'row', alignItems: 'center', marginTop: 2 },
   onlineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#1f9d55', marginRight: 6 },
+  offlineDot: { backgroundColor: colors.faint },
+  deviceActions: { marginTop: 10 },
+  cacheNote: { fontSize: 13, color: colors.muted, lineHeight: 19 },
   deviceName: { fontSize: 16, fontWeight: '700', color: colors.ink },
   deviceBattery: { fontSize: 13, color: colors.muted, marginTop: 2 },
   syncStatus: { fontSize: 13, fontWeight: '700', color: colors.ink, marginTop: 6 },
@@ -429,8 +377,6 @@ const styles = StyleSheet.create({
   signedIn: { fontSize: 15, fontWeight: '700', color: colors.ink },
   uploadStatus: { fontSize: 13, fontWeight: '700', color: colors.ink, marginTop: 6 },
   cardError: { fontSize: 12, color: colors.danger, marginTop: 6, lineHeight: 17 },
-  logout: { alignSelf: 'center', marginTop: 10, paddingVertical: 4 },
-  logoutText: { fontSize: 12, color: colors.muted, textDecorationLine: 'underline' },
   batteryNotice: {
     flexDirection: 'row',
     backgroundColor: tones.stress.track,

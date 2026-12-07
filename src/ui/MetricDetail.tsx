@@ -23,7 +23,6 @@ import {
   SLEEP_STAGE_COLOR,
   SLEEP_STAGE_LABEL,
   SLEEP_STAGE_ORDER,
-  STEP_GOAL,
   buckets,
   clock,
   dailyValue,
@@ -53,6 +52,8 @@ type RangeKey = (typeof RANGE_OPTIONS)[number]['key'];
 export interface MetricDetailProps {
   metric: MetricKey;
   days: Record<number, DaySnapshot>;
+  /** Target langkah harian (level 2 dari Goals). */
+  stepGoal: number;
   dayOffset: number;
   syncing: boolean;
   /** Mis. "Memuat hari 3 dari 7" selama data perbandingan diambil dari perangkat. */
@@ -195,12 +196,12 @@ function DayContent(props: MetricDetailProps & { snapshot: DaySnapshot | null })
       <>
         <BigValue value={steps.toLocaleString('id-ID')} unit="langkah" tone={tone} />
         <ProgressBar
-          value={steps / STEP_GOAL}
+          value={steps / props.stepGoal}
           tone={tone}
           caption={
-            steps >= STEP_GOAL
-              ? `Target ${STEP_GOAL.toLocaleString('id-ID')} langkah tercapai`
-              : `${Math.round((steps / STEP_GOAL) * 100)}% dari target ${STEP_GOAL.toLocaleString('id-ID')} · ${(STEP_GOAL - steps).toLocaleString('id-ID')} langkah lagi`
+            steps >= props.stepGoal
+              ? `Target ${props.stepGoal.toLocaleString('id-ID')} langkah tercapai`
+              : `${Math.round((steps / props.stepGoal) * 100)}% dari target ${props.stepGoal.toLocaleString('id-ID')} · ${(props.stepGoal - steps).toLocaleString('id-ID')} langkah lagi`
           }
         />
         <Stats

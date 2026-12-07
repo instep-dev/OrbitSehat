@@ -6,6 +6,8 @@
 // dulu dan baru memakai update OTA di peluncuran berikutnya - tanpa info ini
 // tidak ada cara melihat kode mana yang sedang berjalan.
 
+import { APP_NAME } from '../branding';
+
 export interface UpdateInfo {
   /** ID update OTA yang sedang berjalan; null bila kode bawaan APK atau mode pengembangan. */
   updateId: string | null;
@@ -26,13 +28,13 @@ export function describeAppVersion(appVersion: string | null, info: UpdateInfo):
     const parts = [info.updateId.slice(0, 8)];
     if (info.createdAt) parts.push(stamp(info.createdAt));
     if (info.channel) parts.push(`saluran ${info.channel}`);
-    return { headline: `OrbitSehat ${version} · update OTA`, detail: parts.join(' · ') };
+    return { headline: `${APP_NAME} ${version} · update OTA`, detail: parts.join(' · ') };
   }
   if (info.isEmbeddedLaunch) {
     return {
-      headline: `OrbitSehat ${version} · kode bawaan APK`,
+      headline: `${APP_NAME} ${version} · kode bawaan APK`,
       detail: `${info.createdAt ? `APK dibuat ${stamp(info.createdAt)}. ` : ''}Update OTA terbaru dipakai setelah aplikasi dibuka ulang.`,
     };
   }
-  return { headline: `OrbitSehat ${version} · mode pengembangan`, detail: '' };
+  return { headline: `${APP_NAME} ${version} · mode pengembangan`, detail: '' };
 }

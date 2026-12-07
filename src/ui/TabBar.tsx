@@ -5,16 +5,17 @@ import { Icon } from './components';
 import type { IconName } from './metrics';
 import { brand, colors } from './theme';
 
-export type TabKey = 'home' | 'history' | 'account';
+export type TabKey = 'sehat' | 'jurnal' | 'epic' | 'setting';
 
 const TABS: { key: TabKey; label: string; icon: IconName }[] = [
-  { key: 'home', label: 'Beranda', icon: 'home-variant' },
-  { key: 'history', label: 'Riwayat', icon: 'chart-line' },
-  { key: 'account', label: 'Akun', icon: 'account-circle-outline' },
+  { key: 'sehat', label: 'Sehat', icon: 'heart-pulse' },
+  { key: 'jurnal', label: 'Jurnal', icon: 'notebook-outline' },
+  { key: 'epic', label: 'Epic', icon: 'hospital-box-outline' },
+  { key: 'setting', label: 'Setting', icon: 'cog-outline' },
 ];
 
 /**
- * Navigasi bawah 3 tab (Beranda/Riwayat/Akun) - lihat renderConnected() di App.tsx.
+ * Navigasi bawah 4 tab (Sehat/Jurnal/Epic/Setting) - lihat renderConnected() di App.tsx.
  * Melayang (capsule) di atas konten, bukan menempel penuh di tepi layar, jadi
  * posisinya absolute dan kontennya di bawahnya butuh paddingBottom ekstra supaya
  * tidak tertutup - lihat styles.content di Dashboard/Account/MetricDetail.
@@ -51,7 +52,8 @@ export function TabBar(props: { active: TabKey; onChange: (tab: TabKey) => void 
 }
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', left: 20, right: 20 },
+  // Lebih lebar dari versi 3 tab (margin 20 -> 12) supaya 4 label muat tanpa terpotong.
+  wrap: { position: 'absolute', left: 12, right: 12 },
   bar: {
     flexDirection: 'row',
     // Gradasi putih tipis (bukan warna rata) buat kesan kaca - opacity sengaja tidak
@@ -71,18 +73,18 @@ const styles = StyleSheet.create({
     shadowRadius: 20,
     elevation: 10,
   },
-  // flex:1 pada 3 item yang sama membagi lebar bar jadi persis 1/3 tiap tombol.
+  // flex:1 pada 4 item yang sama membagi lebar bar jadi persis 1/4 tiap tombol.
   item: { flex: 1, justifyContent: 'center' },
   itemInner: {
     // width 100% (bukan hug-content) supaya pill tombol aktif selalu selebar
-    // 1/3 bar, sama seperti tombol non-aktif - bukan cuma selebar teks/ikonnya.
+    // 1/4 bar, sama seperti tombol non-aktif - bukan cuma selebar teks/ikonnya.
     width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
     // paddingVertical dinaikkan dari versi sebelumnya supaya tinggi capsule
     // bertambah ~20% secara keseluruhan.
     paddingVertical: 6,
-    paddingHorizontal: 16,
+    paddingHorizontal: 4,
     borderRadius: 999,
     // Tanpa ini, Android kadang "lupa" membulatkan sudut begitu backgroundColor
     // berubah (mis. pindah tab) dan baliknya jadi kotak - lihat laporan bug.

@@ -13,6 +13,7 @@ const loadDevice = vi.fn();
 const loadLastSyncedAt = vi.fn();
 const saveLastSyncedAt = vi.fn();
 const saveSyncIntervalMinutes = vi.fn();
+const saveCachedDay = vi.fn();
 
 vi.mock('../api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/client')>();
@@ -40,6 +41,11 @@ vi.mock('../storage/appState', () => ({
   loadLastSyncedAt: (...args: unknown[]) => loadLastSyncedAt(...args),
   saveLastSyncedAt: (...args: unknown[]) => saveLastSyncedAt(...args),
   saveSyncIntervalMinutes: (...args: unknown[]) => saveSyncIntervalMinutes(...args),
+}));
+
+// Cache memakai AsyncStorage (modul native) - ditiru.
+vi.mock('../storage/dayCache', () => ({
+  saveCachedDay: (...args: unknown[]) => saveCachedDay(...args),
 }));
 
 const { runBackgroundSyncOnce } = await import('./sync');
@@ -130,6 +136,11 @@ describe('runBackgroundSyncOnce', () => {
     expect(outcome).toEqual({ kind: 'ok', samplesSaved: 1 });
     expect(connect).toHaveBeenCalledWith(device.id, expect.any(Function));
     expect(close).toHaveBeenCalled();
+    // Hasil ambil juga disalin ke cache 7 hari, berkunci tanggal hari ini.
+    expect(saveCachedDay).toHaveBeenCalledWith(
+      expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      expect.objectContaining({ deviceId: device.id, fetchedAt: expect.any(Number) }),
+    );
     // Status tier disimpan lokal untuk layanan latar belakang berikutnya.
     expect(saveSyncIntervalMinutes).toHaveBeenCalledWith('fast', 15);
     expect(saveSyncIntervalMinutes).toHaveBeenCalledWith('standard', 60);

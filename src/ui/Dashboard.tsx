@@ -1,23 +1,17 @@
-import { Image, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
-import type { DaySnapshot } from '../sync/syncDay';
-import { BigValue, Card, Subtitle } from './components';
-import {
-  HOME_ORDER,
-  METRICS,
-  STEP_GOAL,
-  clock,
-  duration,
-  longDate,
-  pad,
-  pointsOf,
-  sleepSummary,
-  stepTotals,
-  stressLevel,
-  summarize,
-  type MetricKey,
-} from './metrics';
-import { brand, colors, heroGradient } from './theme';
+import type { DaySnapshot } from '../domain/DaySnapshot';
+import type { Gender } from '../domain/profileRules';
+import type { Goals } from '../storage/goals';
+import { activityLevel } from './activityLevel';
+import { ActivityReportCard } from './ActivityReportCard';
+import { Card, Subtitle } from './components';
+import { heroKeyFor } from './hero';
+import { HISTORY_DAYS } from '../domain/dayKey';
+import { METRICS, longDate, pad, stepTotals, type MetricKey } from './metrics';
+import { MetricTile } from './MetricTile';
+import { brand, colors, tones } from './theme';
+import { TILE_ORDER, tileContent } from './tiles';
 
 export type LiveMeasurement = 'heart' | 'pressure' | 'hrv' | 'spo2' | 'stress' | null;
 
@@ -29,8 +23,22 @@ export interface PressureEstimate {
 
 export const timeOf = (date: Date) => `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 
+const HERO_IMAGES = {
+  female: require('../../assets/orbita-hero1-F.jpg'),
+  male: require('../../assets/orbita-hero1-M.jpg'),
+} as const;
+// Gambar hero berukuran 896x1200 (potret).
+const HERO_ASPECT = 1200 / 896;
+const HERO_HEIGHT = 290;
+const PAGE_PADDING = 16;
+const TILE_GAP = 12;
+
 export interface DashboardProps {
-  today: DaySnapshot | null;
+  /** Data hari menurut selisih hari (0 = hari ini); hari-hari sebelumnya jadi pembanding HRV. */
+  days: Record<number, DaySnapshot>;
+  goals: Goals;
+  /** Menentukan gambar hero; null = belum diisi. */
+  gender: Gender | null;
   syncing: boolean;
   pressures: PressureEstimate[];
   live: LiveMeasurement;
@@ -49,121 +57,93 @@ function greeting(): string {
   return 'Selamat malam';
 }
 
-/** Isi ringkas satu kartu beranda: angka utama, satuan, dan satu baris keterangan. */
-function cardContent(key: MetricKey, today: DaySnapshot | null, pressures: PressureEstimate[]) {
-  if (key === 'activity') {
-    const { steps } = stepTotals(today);
-    return {
-      value: steps.toLocaleString('id-ID'),
-      unit: 'langkah',
-      subtitle:
-        steps >= STEP_GOAL
-          ? 'Target harian tercapai'
-          : `${Math.round((steps / STEP_GOAL) * 100)}% dari target ${STEP_GOAL.toLocaleString('id-ID')}`,
-    };
-  }
-  if (key === 'pressure') {
-    const latest = pressures[0];
-    return {
-      value: latest ? `${latest.systolic}/${latest.diastolic}` : '--/--',
-      unit: 'mmHg',
-      subtitle: latest ? `Perkiraan pukul ${timeOf(latest.takenAt)}` : 'Ketuk untuk mengukur perkiraan',
-    };
-  }
-  if (key === 'sleep') {
-    const sleep = sleepSummary(today);
-    if (!sleep) return { value: '--', unit: '', subtitle: 'Belum ada data tidur semalam' };
-    return {
-      value: duration(sleep.totalMinutes),
-      unit: '',
-      subtitle: `${clock(sleep.night.startMinute)} – ${clock(sleep.night.endMinute)}\nDeep Sleep ${duration(sleep.stages.deep)}`,
-    };
-  }
-
-  const summary = summarize(pointsOf(key, today));
-  if (!summary) return { value: '--', unit: METRICS[key].unit, subtitle: 'Belum ada data hari ini' };
-  if (key === 'stress') {
-    return {
-      value: String(summary.last.value),
-      unit: stressLevel(summary.last.value),
-      subtitle: `Terakhir ${clock(summary.last.minuteOfDay)} · rata-rata ${summary.avg}`,
-    };
-  }
-  return {
-    value: String(summary.last.value),
-    unit: METRICS[key].unit,
-    subtitle: `Terakhir ${clock(summary.last.minuteOfDay)} · rata-rata ${summary.avg} ${METRICS[key].unit}`,
-  };
-}
-
-const BADGES: Partial<Record<MetricKey, string>> = {
-  stress: 'Referensi Non-Klinis',
-  pressure: 'Referensi Non-Diagnosis',
-};
-
+/** Halaman Sehat: hero, raport aktivitas, leaderboard (placeholder), dan kartu parameter 2 kolom. */
 export function Dashboard(props: DashboardProps) {
   const now = new Date();
+  const { width } = useWindowDimensions();
+  const tileSize = Math.floor((width - PAGE_PADDING * 2 - TILE_GAP) / 2);
+  const today = props.days[0] ?? null;
+  const priorDays = Array.from({ length: HISTORY_DAYS - 1 }, (_, index) => props.days[index + 1]).filter(
+    (day): day is DaySnapshot => !!day,
+  );
+  const { steps } = stepTotals(today);
+
   return (
     <ScrollView
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={props.syncing} onRefresh={props.onRefresh} />}
     >
-      <View style={[styles.hero, { backgroundImage: heroGradient }]}>
-        <Text style={styles.greeting}>{greeting()}</Text>
-        <Text style={styles.heroDate}>{longDate(now)}</Text>
+      <View style={styles.hero}>
         <Image
-          source={require('../../assets/hero-device.png')}
-          style={styles.heroImage}
-          resizeMode="contain"
-          accessibilityLabel="Ilustrasi perangkat gelang pintar"
+          source={HERO_IMAGES[heroKeyFor(props.gender, now)]}
+          style={{ position: 'absolute', left: 0, top: -width * 0.08, width, height: width * HERO_ASPECT }}
+          resizeMode="cover"
+          accessibilityLabel="Ilustrasi berjalan di taman"
         />
-        <Text style={styles.syncHint}>Tarik ke bawah untuk memperbarui</Text>
+        {/* Memudar ke warna latar halaman supaya hero menyatu dengan kartu di bawahnya. */}
+        <View style={styles.heroFade} pointerEvents="none" />
+        <View style={styles.heroText}>
+          <Text style={styles.greeting}>{greeting()}</Text>
+          <Text style={styles.heroDate}>{longDate(now)}</Text>
+        </View>
       </View>
 
-      {HOME_ORDER.map((key) => {
-        const metric = METRICS[key];
-        let content = cardContent(key, props.today, props.pressures);
-        if (key === 'heart' && props.live === 'heart') {
-          content = {
-            value: props.liveBpm === null ? '--' : String(props.liveBpm),
-            unit: 'bpm sekarang',
-            subtitle: props.liveBpm === null ? 'Mengukur, tahan tangan diam...' : 'Sedang mengukur',
-          };
-        } else if (key === 'pressure' && props.live === 'pressure') {
-          content = { ...content, subtitle: 'Mengukur... duduk tenang, tangan diam setinggi dada.' };
-        } else if ((key === 'hrv' || key === 'spo2' || key === 'stress') && props.live === key) {
-          content = {
-            value: props.liveValue === null ? '--' : String(props.liveValue),
-            unit: `${METRICS[key].unit} sekarang`.trim(),
-            subtitle: props.liveValue === null ? 'Mengukur, tahan tangan diam...' : 'Sedang mengukur',
-          };
-        }
+      <View style={styles.page}>
+        <ActivityReportCard
+          steps={steps}
+          level={activityLevel(steps, props.goals.stepLevels)}
+          onPress={() => props.onOpenMetric('activity')}
+        />
 
-        // Tombol ukur ada di halaman detail (MetricDetail), bukan di kartu ini;
-        // kartu hanya menampilkan hasil ukur yang sedang berjalan.
-        return (
-          <Card
-            key={key}
-            tone={metric.tone}
-            title={metric.title}
-            badge={BADGES[key]}
-            icon={metric.icon}
-            onPress={() => props.onOpenMetric(key)}
-          >
-            <BigValue value={content.value} unit={content.unit} tone={metric.tone} />
-            <Subtitle>{content.subtitle}</Subtitle>
-          </Card>
-        );
-      })}
+        <Card tone={tones.neutral} title="Leaderboard" icon="trophy-outline" flat>
+          <Subtitle>Segera hadir: bandingkan langkah Anda dengan pengguna lain.</Subtitle>
+        </Card>
+
+        <View style={styles.grid}>
+          {TILE_ORDER.map((key) => {
+            const metric = METRICS[key];
+            return (
+              <MetricTile
+                key={key}
+                title={metric.title}
+                icon={metric.icon}
+                tone={metric.tone}
+                size={tileSize}
+                content={tileContent(key, {
+                  today,
+                  priorDays,
+                  pressures: props.pressures,
+                  sleepGoalHours: props.goals.sleepHours,
+                  live: props.live,
+                  liveBpm: props.liveBpm,
+                  liveValue: props.liveValue,
+                })}
+                onPress={() => props.onOpenMetric(key)}
+              />
+            );
+          })}
+        </View>
+      </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 110 },
-  hero: { borderRadius: 24, padding: 20, marginBottom: 14, borderWidth: 1, borderColor: colors.border },
+  content: { paddingBottom: 110 },
+  hero: { height: HERO_HEIGHT, overflow: 'hidden', backgroundColor: '#e6f0e8' },
+  heroFade: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 90,
+    backgroundImage: `linear-gradient(180deg, rgba(242, 245, 250, 0) 0%, ${colors.background} 100%)`,
+  },
+  // Ruang di atas untuk badge status yang melayang di puncak halaman.
+  heroText: { paddingHorizontal: PAGE_PADDING, paddingTop: 56 },
   greeting: { fontSize: 26, fontWeight: '800', color: brand.navy },
-  heroDate: { fontSize: 14, color: colors.muted, marginTop: 2 },
-  heroImage: { width: '100%', height: 150, marginTop: 8 },
-  syncHint: { fontSize: 12, fontWeight: '400', color: colors.muted, marginTop: 2 },
+  heroDate: { fontSize: 14, color: brand.navy, opacity: 0.75, marginTop: 2 },
+  // Kartu raport sedikit menimpa bagian bawah hero.
+  page: { paddingHorizontal: PAGE_PADDING, marginTop: -36 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: TILE_GAP },
 });
