@@ -40,19 +40,17 @@ export function ActivityReportCard(props: { steps: number; level: ActivityLevel;
 
 const styles = StyleSheet.create({
   card: {
-    // Selebar layar (menembus padding halaman 16) dan lebih tinggi; isi diberi ruang dari tepi.
-    aspectRatio: 3.2,
-    marginHorizontal: -16,
+    // Lebar dan bentuk sama dengan kartu lain (Achievement/Leaderboard); tingginya tetap ~112.
+    aspectRatio: 2.9,
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 0,
-    borderLeftWidth: 0,
-    borderRightWidth: 0,
+    borderRadius: 20,
     paddingHorizontal: 24,
     paddingVertical: 16,
     marginTop: 18,
     marginBottom: 18,
-    backgroundColor: colors.surface,
+    // Gradasi hijau - putih - hijau.
+    backgroundImage: `linear-gradient(135deg, ${tones.activity.track} 0%, #ffffff 50%, ${tones.activity.track} 100%)`,
     borderWidth: 1,
     borderColor: colors.border,
     boxShadow: '0px 6px 16px rgba(16, 36, 62, 0.07)',
