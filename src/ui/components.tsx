@@ -274,6 +274,8 @@ export function SegmentedSlider(props: {
   value: string;
   onChange: (key: string) => void;
   disabled?: boolean;
+  /** Warna parameter yang dipilih: penanda memakai accent, jalur memakai track. */
+  tone?: Tone;
 }) {
   const [trackWidth, setTrackWidth] = useState(0);
   const index = Math.max(
@@ -289,11 +291,17 @@ export function SegmentedSlider(props: {
 
   return (
     <View
-      style={[styles.sliderTrack, props.disabled && styles.dim]}
+      style={[styles.sliderTrack, props.tone && { backgroundColor: props.tone.track }, props.disabled && styles.dim]}
       onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)}
     >
       {slot > 0 ? (
-        <Animated.View style={[styles.sliderThumb, { width: slot, transform: [{ translateX: offset }] }]} />
+        <Animated.View
+          style={[
+            styles.sliderThumb,
+            props.tone && { backgroundColor: props.tone.accent },
+            { width: slot, transform: [{ translateX: offset }] },
+          ]}
+        />
       ) : null}
       {props.options.map((option) => {
         const active = option.key === props.value;
@@ -306,7 +314,13 @@ export function SegmentedSlider(props: {
             accessibilityState={{ selected: active }}
             style={styles.sliderItem}
           >
-            <Text style={[styles.sliderText, active && styles.sliderTextActive]}>{option.label}</Text>
+            <Text
+              style={[
+                styles.sliderText,
+                active && styles.sliderTextActive,
+                active && props.tone && { color: '#ffffff' },
+              ]}
+            >{option.label}</Text>
           </Pressable>
         );
       })}
@@ -404,7 +418,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#e4e8ef',
     borderRadius: 999,
     padding: SLIDER_PAD,
-    marginBottom: 14,
+    marginBottom: 12,
   },
   sliderThumb: {
     position: 'absolute',
@@ -415,8 +429,8 @@ const styles = StyleSheet.create({
     backgroundColor: brand.mint,
     boxShadow: '0px 2px 6px rgba(16, 36, 62, 0.15)',
   },
-  sliderItem: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 9 },
-  sliderText: { fontSize: 13, fontWeight: '600', color: colors.muted },
+  sliderItem: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 5 },
+  sliderText: { fontSize: 12, fontWeight: '600', color: colors.muted },
   sliderTextActive: { color: brand.navy, fontWeight: '800' },
   footer: { marginTop: 18, paddingTop: 18, borderTopWidth: 1, borderTopColor: colors.border, alignItems: 'center' },
   footerLead: { fontSize: 15, fontWeight: '700', color: colors.ink, textAlign: 'center' },

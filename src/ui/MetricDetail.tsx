@@ -134,6 +134,7 @@ export function MetricDetail(props: MetricDetailProps) {
           value={range}
           onChange={(key) => void selectRange(key as RangeKey)}
           disabled={busy}
+          tone={tone}
         />
       ) : null}
 

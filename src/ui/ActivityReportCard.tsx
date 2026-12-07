@@ -19,7 +19,7 @@ export function ActivityReportCard(props: { steps: number; level: ActivityLevel;
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       <View style={styles.iconBox}>
-        <Icon name="shoe-print" size={26} color={tones.activity.ink} />
+        <Icon name="shoe-print" size={30} color={tones.activity.ink} />
       </View>
       <View style={styles.body}>
         <Text style={styles.status} numberOfLines={1}>
@@ -40,12 +40,16 @@ export function ActivityReportCard(props: { steps: number; level: ActivityLevel;
 
 const styles = StyleSheet.create({
   card: {
-    // Rasio lebar:tinggi = 4:1 (tinggi 25% lebih besar dari versi 1:5).
-    aspectRatio: 4,
+    // Selebar layar (menembus padding halaman 16) dan lebih tinggi; isi diberi ruang dari tepi.
+    aspectRatio: 3.2,
+    marginHorizontal: -16,
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 20,
-    paddingHorizontal: 12,
+    borderRadius: 0,
+    borderLeftWidth: 0,
+    borderRightWidth: 0,
+    paddingHorizontal: 24,
+    paddingVertical: 16,
     marginTop: 18,
     marginBottom: 18,
     backgroundColor: colors.surface,
@@ -55,17 +59,17 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.75 },
   iconBox: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: brand.mint,
-    marginRight: 12,
+    marginRight: 16,
   },
   body: { flex: 1, justifyContent: 'center' },
-  status: { fontSize: 16, fontWeight: '800', color: brand.navy },
+  status: { fontSize: 18, fontWeight: '800', color: brand.navy },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 3 },
-  steps: { fontSize: 15, fontWeight: '800', color: tones.activity.accent },
-  target: { fontSize: 12, color: colors.muted, marginLeft: 8, flexShrink: 1 },
+  steps: { fontSize: 17, fontWeight: '800', color: tones.activity.accent },
+  target: { fontSize: 13, color: colors.muted, marginLeft: 8, flexShrink: 1 },
 });
