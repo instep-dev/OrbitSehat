@@ -12,7 +12,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import type { AutoMeasureItem } from './src/bands/veepoo';
 import type { BandSession } from './src/bands/types';
@@ -48,7 +48,7 @@ import { Onboarding } from './src/ui/Onboarding';
 import { onboardingSteps, type OnboardingStep } from './src/ui/onboardingModel';
 import { PairScreen } from './src/ui/PairScreen';
 import { TabBar, type TabKey } from './src/ui/TabBar';
-import { brand, colors } from './src/ui/theme';
+import { brand, colors, sehatBackground } from './src/ui/theme';
 import { ToastHost } from './src/ui/Toast';
 
 const TOP_INSET = Platform.OS === 'android' ? (NativeStatusBar.currentHeight ?? 0) : 44;
@@ -336,7 +336,6 @@ export default function App() {
           goals={settings.goals}
           onUpdateProfile={(changes) => void settings.updateProfile(changes)}
           onUpdateGoals={(changes) => void settings.updateGoals(changes)}
-          healthMonitorNote={autoMeasureProps ? undefined : 'Tidak didukung perangkat ini'}
           onOpenHealthMonitor={() => setScreen({ name: 'healthMonitor' })}
           permissions={permissions}
           onClearCache={confirmClearCache}
@@ -355,7 +354,6 @@ export default function App() {
         gender={settings.profile.gender}
         syncing={dayData.syncing}
         signedIn={account.session !== null}
-        serviceInfo={[]}
         pressures={dayData.pressures}
         bandType={connection.connectedBandType ?? connection.storedDevice?.bandType ?? null}
         live={connection.live}
@@ -493,11 +491,16 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <View style={styles.screen}>
+      {/* Tepi bawah: semua layar berhenti di atas tombol/gesture bar sistem Android (aplikasi berjalan edge-to-edge). */}
+      <SafeAreaView
+        edges={['bottom']}
+        // Semua tab (Sehat, Jurnal, Epic, Setting) berlatar krem, termasuk strip status bar dan tombol sistem.
+        style={[styles.screen, screen?.name === 'tabs' && { backgroundColor: sehatBackground }]}
+      >
         <StatusBar style="dark" />
         <ToastHost toast={toast.toast} top={TOP_INSET + 8} onDismiss={toast.clear} />
         {renderScreen()}
-      </View>
+      </SafeAreaView>
     </SafeAreaProvider>
   );
 }

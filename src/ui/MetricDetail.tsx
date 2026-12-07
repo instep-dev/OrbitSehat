@@ -11,6 +11,7 @@ import {
   DayBars,
   Icon,
   Note,
+  PlaceholderNote,
   ProgressBar,
   StageTimeline,
   Stats,
@@ -170,10 +171,7 @@ export function MetricDetail(props: MetricDetailProps) {
 
       {/* Placeholder - tempat info tambahan/lain dari EpicSehat per parameter, belum ada isinya. */}
       {!props.onBack ? (
-        <View style={styles.epicPlaceholder}>
-          <Icon name="information-outline" size={18} color={colors.faint} />
-          <Text style={styles.epicPlaceholderText}>Info tambahan dari EpicSehat akan tampil di sini.</Text>
-        </View>
+        <PlaceholderNote text="Info tambahan dari EpicSehat akan tampil di sini." />
       ) : null}
     </ScrollView>
   );
@@ -385,15 +383,4 @@ const styles = StyleSheet.create({
   },
   readingTime: { color: colors.muted, fontSize: 14 },
   readingValue: { color: colors.ink, fontSize: 14, fontWeight: '700' },
-  epicPlaceholder: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.border,
-    borderRadius: 16,
-    padding: 14,
-    marginTop: 14,
-  },
-  epicPlaceholderText: { flex: 1, fontSize: 12, color: colors.faint, marginLeft: 8, lineHeight: 17 },
 });

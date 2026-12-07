@@ -25,7 +25,12 @@ export const tones = {
   pressure: tone('#0c8f8a', '#07504d', '#d4f3f0', '#b9e9e5'),
   sleep: tone('#3b4cca', '#1f2a7a', '#dfe3ff', '#c9cffb'),
   neutral: tone('#3d5a80', '#10243e', '#e4ebf5', '#d3deec'),
+  /** Nuansa emas untuk kartu Achievement. */
+  gold: tone('#b8860b', '#6b4a00', '#f6d77a', '#f1cf6a'),
 } as const;
+
+/** Latar halaman Sehat (krem). */
+export const sehatBackground = '#F3F1E2';
 
 export const colors = {
   background: '#f2f5fa',

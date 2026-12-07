@@ -7,9 +7,9 @@ import type { Battery } from '../domain/Battery';
 import { type Goals } from '../domain/goalsRules';
 import { defaultStepLengthCm, type Gender, type UserProfile } from '../domain/profileRules';
 import type { PermissionState, PermissionStatuses } from '../permissions';
-import { Button, Icon } from './components';
+import { Button, Icon, PlaceholderNote } from './components';
 import { ChoiceDialog, NumberFieldsDialog } from './SettingEditors';
-import { InfoSection, MenuRow, SettingCard } from './settingParts';
+import { MenuRow, SettingCard } from './settingParts';
 import {
   DEFAULT_STEP_LEVEL_TEXTS,
   batteryIconName,
@@ -33,6 +33,7 @@ const PROFILE_FIELDS: { key: ProfileFieldKey; title: string; label: string; icon
 ];
 
 const mintTone = { ...tones.neutral, accent: brand.mint };
+const DISCONNECT_PINK = '#d6336c';
 const timeOf = (date: Date) => `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 const toText = (value: number | null) => (value === null ? '' : String(value).replace('.', ','));
 
@@ -61,8 +62,6 @@ export interface SettingScreenProps {
   onUpdateProfile: (changes: Partial<UserProfile>) => void;
   onUpdateGoals: (changes: Partial<Goals>) => void;
   // Health Monitor
-  /** Keterangan di baris Pengukuran Otomatis, mis. "Tidak didukung perangkat ini". */
-  healthMonitorNote?: string;
   onOpenHealthMonitor: () => void;
   // Sistem
   permissions: PermissionStatuses;
@@ -123,7 +122,6 @@ export function SettingScreen(props: SettingScreenProps) {
           first
           icon="timer-cog-outline"
           title="Pengukuran Otomatis"
-          value={props.healthMonitorNote}
           onPress={props.onOpenHealthMonitor}
         />
       </SettingCard>
@@ -139,7 +137,7 @@ export function SettingScreen(props: SettingScreenProps) {
         />
         <MenuRow
           icon="bluetooth"
-          title="Izin Perangkat di sekitar"
+          title="Izin Scan Alat"
           value={nearby.value}
           valueColor={nearby.color}
           onPress={() => void Linking.openSettings()}
@@ -161,11 +159,8 @@ export function SettingScreen(props: SettingScreenProps) {
         <MenuRow icon="information-outline" title="Tentang Orbita" onPress={props.onOpenAbout} />
       </SettingCard>
 
-      <InfoSection
-        title="Info & Catatan"
-        lines={props.remote.notes}
-        emptyText="Belum ada info atau catatan."
-      />
+      {/* Placeholder seperti di Sehat; catatan dari remote config (bila ada) tampil di dalamnya. */}
+      <PlaceholderNote lines={props.remote.notes} />
 
       {editing === 'gender' ? (
         <ChoiceDialog<Gender>
@@ -311,7 +306,14 @@ function DeviceCard(props: SettingScreenProps) {
 
       <View style={styles.deviceActions}>
         {props.connected ? (
-          <Button label="Putuskan perangkat" onPress={props.onDisconnect} tone={tones.neutral} variant="outline" compact />
+          <Button
+            label="Putuskan perangkat"
+            onPress={props.onDisconnect}
+            tone={tones.neutral}
+            variant="outline"
+            textColor={DISCONNECT_PINK}
+            compact
+          />
         ) : hasDevice ? (
           <>
             <Button label="Sambungkan" icon="bluetooth-connect" onPress={props.onReconnect} tone={mintTone} textColor={brand.navy} />

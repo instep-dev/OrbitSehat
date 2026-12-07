@@ -1,5 +1,4 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from './components';
 import type { IconName } from './metrics';
@@ -21,11 +20,10 @@ const TABS: { key: TabKey; label: string; icon: IconName }[] = [
  * tidak tertutup - lihat styles.content di Dashboard/Account/MetricDetail.
  */
 export function TabBar(props: { active: TabKey; onChange: (tab: TabKey) => void }) {
-  // Jarak dari tombol/gesture bar sistem Android (dan home indicator iOS), supaya
-  // capsule tidak tertumpuk navigasi sistem - lihat juga SafeAreaProvider di App.tsx.
-  const insets = useSafeAreaInsets();
+  // Jarak dari tombol/gesture bar sistem sudah diberikan SafeAreaView di App.tsx
+  // (layar berakhir tepat di atasnya), jadi di sini cukup jarak capsule-nya sendiri.
   return (
-    <View style={[styles.wrap, { bottom: insets.bottom + 14 }]} pointerEvents="box-none">
+    <View style={[styles.wrap, { bottom: 14 }]} pointerEvents="box-none">
       <View style={styles.bar}>
         {TABS.map((tab) => {
           const active = tab.key === props.active;

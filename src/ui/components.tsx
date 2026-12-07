@@ -351,7 +351,40 @@ export function Footer() {
   );
 }
 
+/** Kartu placeholder bergaris putus-putus (Sehat, Jurnal, Setting): tempat info tambahan yang belum ada isinya. */
+export function PlaceholderNote(props: { text?: string; lines?: string[] }) {
+  const lines = props.lines?.filter((line) => line.trim() !== '') ?? [];
+  return (
+    <View style={styles.placeholder}>
+      <Icon name="information-outline" size={18} color={colors.faint} />
+      <View style={styles.placeholderBody}>
+        {lines.length > 0 ? (
+          lines.map((line, index) => (
+            <Text key={index} style={styles.placeholderText}>
+              {line}
+            </Text>
+          ))
+        ) : (
+          <Text style={styles.placeholderText}>{props.text ?? 'Info tambahan akan tampil di sini.'}</Text>
+        )}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  placeholder: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.border,
+    borderRadius: 16,
+    padding: 14,
+    marginTop: 14,
+  },
+  placeholderBody: { flex: 1, marginLeft: 8 },
+  placeholderText: { fontSize: 12, color: colors.faint, lineHeight: 17 },
   card: {
     borderRadius: 20,
     padding: 18,

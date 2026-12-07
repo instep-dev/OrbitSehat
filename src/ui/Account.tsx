@@ -379,7 +379,9 @@ const styles = StyleSheet.create({
   cardError: { fontSize: 12, color: colors.danger, marginTop: 6, lineHeight: 17 },
   batteryNotice: {
     flexDirection: 'row',
-    backgroundColor: tones.stress.track,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
     borderRadius: 16,
     padding: 14,
     marginBottom: 14,

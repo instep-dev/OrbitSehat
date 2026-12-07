@@ -1,22 +1,30 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import type { ActivityLevel } from './activityLevel';
 import { Icon } from './components';
 import { brand, colors, tones } from './theme';
 
+/** Rasio lebar:tinggi kartu (2.9 dipendekkan ~20%); dipakai Dashboard untuk menghitung tingginya. */
+export const ACTIVITY_CARD_RATIO = 3.6;
+
 /**
- * Raport aktivitas umum: kartu pipih dengan rasio tinggi:lebar 1:4. Ikon di
+ * Raport aktivitas umum: kartu pipih (lihat ACTIVITY_CARD_RATIO). Ikon di
  * paling kiri; di sebelahnya label status, dan di bawahnya jumlah langkah
  * (kiri) serta target level berikutnya (kanan).
  */
-export function ActivityReportCard(props: { steps: number; level: ActivityLevel; onPress: () => void }) {
+export function ActivityReportCard(props: {
+  steps: number;
+  level: ActivityLevel;
+  onPress: () => void;
+  style?: StyleProp<ViewStyle>;
+}) {
   const { level } = props;
   return (
     <Pressable
       onPress={props.onPress}
       accessibilityRole="button"
       accessibilityLabel={`${level.label}, ${props.steps} langkah, buka detail aktivitas`}
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.card, props.style, pressed && styles.pressed]}
     >
       <View style={styles.iconBox}>
         <Icon name="shoe-print" size={30} color={tones.activity.ink} />
@@ -40,18 +48,19 @@ export function ActivityReportCard(props: { steps: number; level: ActivityLevel;
 
 const styles = StyleSheet.create({
   card: {
-    // Lebar dan bentuk sama dengan kartu lain (Achievement/Leaderboard); tingginya tetap ~112.
-    alignSelf: 'stretch',
-    aspectRatio: 2.9,
+    // Selebar kartu Achievement/Leaderboard. width eksplisit WAJIB: Yoga tidak meregangkan
+    // (alignSelf stretch) elemen yang punya aspectRatio, sehingga kartu jadi selebar isinya.
+    width: '100%',
+    aspectRatio: ACTIVITY_CARD_RATIO,
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: 20,
     paddingHorizontal: 24,
-    paddingVertical: 16,
+    paddingVertical: 12,
     marginTop: 18,
     marginBottom: 18,
-    // Gradasi hijau - putih - hijau.
-    backgroundImage: `linear-gradient(135deg, ${tones.activity.track} 0%, #ffffff 50%, ${tones.activity.track} 100%)`,
+    // Pola gradasi sama dengan kartu parameter lain (putih ke warna tone).
+    backgroundImage: tones.activity.gradient,
     borderWidth: 1,
     borderColor: colors.border,
     boxShadow: '0px 6px 16px rgba(16, 36, 62, 0.07)',
@@ -70,5 +79,5 @@ const styles = StyleSheet.create({
   status: { fontSize: 12, fontWeight: '600', color: colors.muted, marginTop: 4 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   steps: { fontSize: 20, fontWeight: '800', color: tones.activity.accent },
-  target: { fontSize: 13, color: colors.muted, marginLeft: 8, flexShrink: 1 },
+  target: { fontSize: 11, color: colors.muted, marginLeft: 8, flexShrink: 1 },
 });

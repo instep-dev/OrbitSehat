@@ -53,6 +53,9 @@ export function Onboarding(props: {
   onFinish: (draft: Partial<UserProfile>) => void;
 }) {
   const { height: screenHeight } = useWindowDimensions();
+  // Tinggi area halaman yang terlihat (tanpa status bar dan tombol sistem). Diambil yang
+  // terbesar supaya keyboard yang terbuka tidak memampatkan halaman - isinya cukup digulir.
+  const [pageHeight, setPageHeight] = useState(0);
   const [agreed, setAgreed] = useState(false);
   const [gender, setGender] = useState<Gender | null>(props.initial.gender ?? DEFAULT_GENDER);
   const [birthYearText, setBirthYearText] = useState(
@@ -175,7 +178,7 @@ export function Onboarding(props: {
               onPress={() => setGender(value)}
               accessibilityRole="radio"
               accessibilityState={{ selected: gender === value }}
-              style={[styles.choice, gender === value && styles.choiceActive]}
+              style={[styles.choice, gender === value && (value === 'male' ? styles.choiceMale : styles.choiceFemale)]}
             >
               <Text style={styles.choiceText}>{label}</Text>
             </Pressable>
@@ -248,7 +251,7 @@ export function Onboarding(props: {
     }
     case 'bluetooth':
       title = 'Setting Bluetooth';
-      lead = `${APP_NAME} memakai Bluetooth untuk mencari dan membaca data dari perangkat Anda. Langkah berikutnya: memasangkan perangkat.`;
+      lead = `${APP_NAME} memakai Bluetooth untuk mencari dan membaca data dari perangkat Anda.`;
       primaryLabel = 'Pasangkan Perangkat';
       skippable = false;
       body = (
@@ -269,14 +272,24 @@ export function Onboarding(props: {
             </Text>
           ) : null}
           {/* Ring Tasbih R1: riwayat di cincin terhapus setelah dibaca satu aplikasi (lihat src/bands/rwring). */}
-          <Text style={styles.note}>Catatan: jangan pakai RWFit bersamaan dengan {APP_NAME}.</Text>
+          <Text style={styles.note}>Catatan: Jangan gunakan aplikasi RWFit bersamaan dengan aplikasi {APP_NAME}</Text>
         </>
       );
       break;
   }
 
   return (
-    <ScrollView contentContainerStyle={[styles.content, { minHeight: screenHeight }]} keyboardShouldPersistTaps="handled">
+    // Semua langkah setinggi area yang terlihat (bukan tinggi window), sehingga tinggi tiap langkah
+    // sama dan tombol tidak terdorong ke balik tombol sistem Android; ilustrasi yang mengecil bila
+    // isi langkah lebih banyak.
+    <ScrollView
+      onLayout={(event) => {
+        const height = event.nativeEvent.layout.height;
+        setPageHeight((current) => Math.max(current, height));
+      }}
+      contentContainerStyle={[styles.content, pageHeight > 0 && { height: pageHeight }]}
+      keyboardShouldPersistTaps="handled"
+    >
       <View style={styles.topRow}>
         {back ? (
           <Pressable onPress={back} hitSlop={12} accessibilityRole="button" accessibilityLabel="Kembali">
@@ -291,7 +304,7 @@ export function Onboarding(props: {
       </View>
 
       {/* Ilustrasi mengisi sepertiga atas, sehingga label dan isian berada di sekitar dua pertiga tinggi layar. */}
-      <View style={[styles.illustration, { height: screenHeight * 0.3 }]}>
+      <View style={[styles.illustration, { height: (pageHeight || screenHeight) * 0.3 }]}>
         <View style={styles.illustrationCircle}>
           <Icon name={STEP_ICONS[props.step]} size={72} color={brand.navy} />
         </View>
@@ -302,7 +315,7 @@ export function Onboarding(props: {
       <View style={styles.body}>{body}</View>
 
       <View style={styles.spacer} />
-      <View style={styles.actions}>
+      <View style={[styles.actions, !skippable && styles.actionsRaised]}>
         <Button
           label={primaryLabel}
           onPress={next}
@@ -311,7 +324,12 @@ export function Onboarding(props: {
           textColor={brand.navy}
         />
         {skippable ? (
-          <Pressable onPress={skip} hitSlop={8} accessibilityRole="button" style={styles.skip}>
+          <Pressable
+            onPress={skip}
+            hitSlop={8}
+            accessibilityRole="button"
+            style={[styles.skip, props.step === 'body' && styles.skipBody]}
+          >
             <Text style={styles.skipText}>Lewati</Text>
           </Pressable>
         ) : null}
@@ -348,23 +366,25 @@ function Field(props: {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 20, paddingBottom: 28 },
+  content: { flexGrow: 1, padding: 20, paddingBottom: 20 },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   backSpacer: { width: 26, height: 26 },
   progress: { fontSize: 12, fontWeight: '700', color: colors.muted },
   title: { fontSize: 26, fontWeight: '800', color: brand.navy, marginTop: 8 },
   lead: { fontSize: 14, color: colors.muted, lineHeight: 21, marginTop: 8 },
   body: { marginTop: 20 },
-  illustration: { alignItems: 'center', justifyContent: 'center' },
+  // Satu-satunya bagian yang boleh mengecil saat isi langkah lebih banyak.
+  illustration: { alignItems: 'center', justifyContent: 'center', flexShrink: 1, minHeight: 110 },
   illustrationCircle: {
-    width: 140,
-    height: 140,
+    height: '85%',
+    maxHeight: 140,
+    aspectRatio: 1,
     borderRadius: 70,
     backgroundColor: brand.mint,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  spacer: { flexGrow: 1, minHeight: 24 },
+  spacer: { flexGrow: 1, minHeight: 12 },
   agree: { flexDirection: 'row', alignItems: 'flex-start' },
   checkbox: {
     width: 24,
@@ -390,7 +410,8 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  choiceActive: { backgroundColor: brand.mint, borderColor: brand.navy },
+  choiceMale: { backgroundColor: '#cfe6ff', borderColor: '#1c6dd0' },
+  choiceFemale: { backgroundColor: '#ffd9e6', borderColor: '#d6336c' },
   choiceText: { fontSize: 17, fontWeight: '700', color: brand.navy },
   field: { marginBottom: 16 },
   label: { fontSize: 13, fontWeight: '700', color: colors.ink, marginBottom: 6 },
@@ -408,17 +429,23 @@ const styles = StyleSheet.create({
   error: { fontSize: 12, color: colors.danger, marginTop: 4 },
   ok: { fontSize: 13, fontWeight: '700', color: tones.activity.accent, marginTop: 12 },
   warn: { fontSize: 13, color: tones.stress.ink, lineHeight: 19, marginTop: 12 },
-  note: { fontSize: 13, color: colors.muted, lineHeight: 19, marginTop: 16 },
+  note: { fontSize: 13, color: colors.muted, lineHeight: 19, marginTop: 16, fontStyle: 'italic' },
   actions: { marginTop: 8 },
+  // Tanpa "Lewati": tombol utama dinaikkan ~100px dari tepi bawah.
+  actionsRaised: { marginBottom: 100 },
   // Tombol kecil selebar katanya, abu-abu, di bawah tombol utama.
+  // Jarak besar ke tombol utama (tombol utama naik ~100px); "Lewati" sendiri tetap 20px dari tepi bawah.
   skip: {
     alignSelf: 'center',
-    marginTop: 12,
+    marginTop: 112,
     paddingVertical: 6,
     paddingHorizontal: 18,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: colors.faint,
   },
+  // Langkah berat & tinggi badan punya dua isian (~90px lebih panjang): jarak ke "Lewati"
+  // dipersempit supaya ilustrasi tidak mengecil dan ukurannya sama dengan langkah lain.
+  skipBody: { marginTop: 24 },
   skipText: { fontSize: 13, fontWeight: '600', color: colors.muted },
 });

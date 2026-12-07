@@ -6,14 +6,13 @@ import type { DaySnapshot } from '../domain/DaySnapshot';
 import type { Gender } from '../domain/profileRules';
 import type { Goals } from '../storage/goals';
 import { activityLevel } from './activityLevel';
-import { ActivityReportCard } from './ActivityReportCard';
-import { Card, Subtitle } from './components';
-import { InfoSection } from './settingParts';
+import { ACTIVITY_CARD_RATIO, ActivityReportCard } from './ActivityReportCard';
+import { Card, PlaceholderNote, Subtitle } from './components';
 import { heroKeyFor } from './hero';
 import { HISTORY_DAYS } from '../domain/dayKey';
 import { METRICS, longDate, pad, stepTotals, type MetricKey } from './metrics';
 import { MetricTile } from './MetricTile';
-import { brand, colors, tones } from './theme';
+import { brand, colors, sehatBackground, tones } from './theme';
 import { TILE_ORDER, tileContent } from './tiles';
 
 export type LiveMeasurement = 'heart' | 'pressure' | 'hrv' | 'spo2' | 'stress' | null;
@@ -44,8 +43,6 @@ export interface DashboardProps {
   syncing: boolean;
   /** Sudah masuk ke EpicSehat; menentukan Leaderboard (ya) atau Achievement (belum). */
   signedIn: boolean;
-  /** Isi Info Layanan; kosong = placeholder. */
-  serviceInfo: string[];
   pressures: PressureEstimate[];
   /** Jenis perangkat terpasang; menentukan kartu parameter opsional (tekanan darah, suhu) yang tampil. */
   bandType: BandType | null;
@@ -72,6 +69,8 @@ export function Dashboard(props: DashboardProps) {
   // Gambar ditampilkan utuh (sesuai rasio aslinya), tanpa dipotong.
   const heroHeight = Math.round(width * HERO_ASPECT);
   const tileSize = Math.floor((width - PAGE_PADDING * 2 - TILE_GAP) / 2);
+  // Kartu Langkah dinaikkan setengah tingginya, sehingga batas bawah hero jatuh di tengah kartu.
+  const activityCardHeight = (width - PAGE_PADDING * 2) / ACTIVITY_CARD_RATIO;
   const today = props.days[0] ?? null;
   const priorDays = Array.from({ length: HISTORY_DAYS - 1 }, (_, index) => props.days[index + 1]).filter(
     (day): day is DaySnapshot => !!day,
@@ -80,6 +79,7 @@ export function Dashboard(props: DashboardProps) {
 
   return (
     <ScrollView
+      style={styles.screen}
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={props.syncing} onRefresh={props.onRefresh} />}
     >
@@ -101,6 +101,7 @@ export function Dashboard(props: DashboardProps) {
           steps={steps}
           level={activityLevel(steps, props.goals.stepLevels)}
           onPress={() => props.onOpenMetric('activity')}
+          style={{ marginTop: -activityCardHeight / 2 }}
         />
 
         {props.signedIn ? (
@@ -108,7 +109,7 @@ export function Dashboard(props: DashboardProps) {
             <Subtitle>Segera hadir: bandingkan langkah Anda dengan pengguna lain.</Subtitle>
           </Card>
         ) : (
-          <Card tone={tones.neutral} title="Achievement" icon="medal-outline" flat>
+          <Card tone={tones.gold} title="Achievement" icon="medal-outline">
             <Subtitle>Segera hadir: kumpulkan pencapaian dari aktivitas harian Anda.</Subtitle>
           </Card>
         )}
@@ -138,18 +139,15 @@ export function Dashboard(props: DashboardProps) {
           })}
         </View>
 
-        <InfoSection
-          title="Info Layanan"
-          lines={props.serviceInfo}
-          emptyText="Belum ada info layanan."
-          minHeight={tileSize * 0.6}
-        />
+        {/* Placeholder - sama dengan di tab Jurnal (MetricDetail), belum ada isinya. */}
+        <PlaceholderNote />
       </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { backgroundColor: sehatBackground },
   content: { paddingBottom: 110 },
   hero: { overflow: 'hidden', backgroundColor: '#e6f0e8' },
   // Ruang di atas untuk badge status yang melayang di puncak halaman.
@@ -172,7 +170,7 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 0 },
     textShadowRadius: 8,
   },
-  // Kartu raport sedikit menimpa bagian bawah hero.
+  // Kartu Langkah menimpa bagian bawah hero (marginTop negatif, lihat activityCardHeight).
   page: { paddingHorizontal: PAGE_PADDING },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: TILE_GAP },
 });

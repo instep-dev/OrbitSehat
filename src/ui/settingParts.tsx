@@ -57,27 +57,6 @@ export function MenuRow(props: {
   );
 }
 
-/**
- * Bagian info tanpa kartu (latar polos): judul kecil lalu paragraf. Dipakai
- * Info Layanan di tab Sehat dan Info & Catatan di Setting.
- */
-export function InfoSection(props: { title: string; lines: string[]; emptyText: string; minHeight?: number }) {
-  return (
-    <View style={[styles.info, props.minHeight ? { minHeight: props.minHeight } : null]}>
-      <Text style={styles.infoTitle}>{props.title}</Text>
-      {props.lines.length === 0 ? (
-        <Text style={styles.infoEmpty}>{props.emptyText}</Text>
-      ) : (
-        props.lines.map((line, index) => (
-          <Text key={index} style={styles.infoLine}>
-            {line}
-          </Text>
-        ))
-      )}
-    </View>
-  );
-}
-
 /** Kepala layar bagian dalam (Pengukuran Otomatis, Tentang): tombol kembali dan judul. */
 export function ScreenHeader(props: { title: string; onBack: () => void }) {
   return (
@@ -118,10 +97,6 @@ const styles = StyleSheet.create({
   rowTitle: { flex: 1, fontSize: 14, fontWeight: '600', color: colors.ink },
   rowDisabled: { color: colors.faint },
   rowValue: { fontSize: 13, color: colors.muted, marginLeft: 8, marginRight: 4, maxWidth: '45%', textAlign: 'right' },
-  info: { paddingHorizontal: 4, paddingVertical: 8, marginBottom: 14 },
-  infoTitle: { fontSize: 13, fontWeight: '800', color: colors.muted, marginBottom: 6 },
-  infoEmpty: { fontSize: 13, color: colors.faint, lineHeight: 19 },
-  infoLine: { fontSize: 13, color: colors.muted, lineHeight: 19, paddingVertical: 3 },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 },
   headerTitle: { fontSize: 20, fontWeight: '800', color: colors.ink, marginLeft: 12 },
 });
