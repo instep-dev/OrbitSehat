@@ -18,6 +18,10 @@ module.exports = {
     ios: {
       supportsTablet: true,
       bundleIdentifier: IS_DEV ? 'com.orbitsehat.app.dev' : 'com.orbitsehat.app',
+      config: {
+        // Hanya HTTPS dan penyimpanan aman bawaan sistem: dikecualikan dari aturan ekspor enkripsi Apple.
+        usesNonExemptEncryption: false,
+      },
     },
     android: {
       package: IS_DEV ? 'com.orbitsehat.app.dev' : 'com.orbitsehat.app',

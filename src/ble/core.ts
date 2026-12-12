@@ -22,7 +22,33 @@ export const manager = new BleManager();
 // salah satu memanggil close() dan memutus koneksi milik yang lain.
 let activeConnectionId: string | null = null;
 
+/** Batas menunggu status radio dari sistem sebelum dianggap belum siap. */
+const STATE_TIMEOUT_MS = 5000;
+
+/**
+ * Status radio Bluetooth yang sudah pasti. Di iOS status masih Unknown (atau
+ * Resetting) sesaat setelah BleManager dibuat, jadi membaca manager.state()
+ * sekali bisa keliru menyimpulkan Bluetooth mati.
+ */
+function settledBluetoothState(): Promise<State> {
+  return new Promise((resolve) => {
+    let latest = State.Unknown;
+    const finish = () => {
+      clearTimeout(timer);
+      subscription.remove();
+      resolve(latest);
+    };
+    const timer = setTimeout(finish, STATE_TIMEOUT_MS);
+    const subscription = manager.onStateChange((state) => {
+      latest = state;
+      if (state !== State.Unknown && state !== State.Resetting) finish();
+    }, true);
+  });
+}
+
 export async function requestBluetoothPermissions(): Promise<boolean> {
+  // iOS memunculkan dialog izinnya sendiri saat BleManager dibuat; di sini cukup baca hasilnya.
+  if (Platform.OS === 'ios') return (await settledBluetoothState()) !== State.Unauthorized;
   if (Platform.OS !== 'android') return true;
   const permissions =
     Platform.Version >= 31
@@ -33,7 +59,7 @@ export async function requestBluetoothPermissions(): Promise<boolean> {
 }
 
 export async function isBluetoothOn(): Promise<boolean> {
-  return (await manager.state()) === State.PoweredOn;
+  return (await settledBluetoothState()) === State.PoweredOn;
 }
 
 export async function startScan(
