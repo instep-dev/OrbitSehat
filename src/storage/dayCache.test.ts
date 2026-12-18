@@ -69,6 +69,8 @@ describe('cache hari', () => {
 describe('tekanan darah', () => {
   it('disimpan, dibaca urut terbaru dulu, dan yang lewat 7 hari dibuang', async () => {
     const nowMs = now.getTime();
+    // savePressures membuang data lama berdasarkan jam sistem, jadi jamnya ikut dibekukan.
+    vi.useFakeTimers({ now });
     await savePressures([
       { systolic: 110, diastolic: 70, takenAt: nowMs - 3_600_000 },
       { systolic: 120, diastolic: 80, takenAt: nowMs - 60_000 },
@@ -76,6 +78,7 @@ describe('tekanan darah', () => {
     ]);
     const loaded = await loadPressures(nowMs);
     expect(loaded.map((p) => p.systolic)).toEqual([120, 110]);
+    vi.useRealTimers();
   });
 
   it('parsePressures menolak bukan-array dan item rusak', () => {

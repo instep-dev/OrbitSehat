@@ -6,8 +6,24 @@ import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { FORGOT_PASSWORD_URL, type Session, type SyncStatus } from '../api/client';
 import { APP_NAME } from '../branding';
 import { Button, Card, Icon, Subtitle } from './components';
+import { initialsOf } from './initials';
 import { pad } from './metrics';
 import { brand, colors, tones } from './theme';
+
+/** Identitas akun yang terhubung: label, avatar berinisial, lalu nama pasien. */
+function AccountIdentity(props: { name: string }) {
+  return (
+    <View style={styles.identity}>
+      <Text style={styles.identityLabel}>Terhubung Akun EpicSehat</Text>
+      <View style={styles.avatar} accessibilityElementsHidden>
+        <Text style={styles.avatarText}>{initialsOf(props.name)}</Text>
+      </View>
+      <Text style={styles.identityName} numberOfLines={2}>
+        {props.name}
+      </Text>
+    </View>
+  );
+}
 
 const timeOf = (date: Date) => `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 
@@ -115,7 +131,7 @@ const SHARED_DATA = [
   'Perkiraan tekanan darah (referensi non-diagnosis)',
 ];
 
-/** Persetujuan pasien sebelum data pertama kali dikirim ke EpicSehat. */
+/** Persetujuan pasien sebelum data pertama kali disinkronkan ke EpicSehat. */
 export function ConsentScreen(props: {
   busy: boolean;
   error: string | null;
@@ -126,7 +142,7 @@ export function ConsentScreen(props: {
     <ScrollView contentContainerStyle={styles.content}>
       <Header title="Persetujuan berbagi data" onBack={props.onBack} />
       <Text style={styles.lead}>
-        Dengan menyetujui, {APP_NAME} mengirim data berikut dari perangkat Anda ke EpicSehat, untuk dilihat dokter dan
+        Dengan menyetujui, {APP_NAME} sinkronisasi data berikut dari perangkat Anda ke EpicSehat, untuk dilihat dokter dan
         staf medis di klinik Anda:
       </Text>
       {SHARED_DATA.map((item) => (
@@ -140,7 +156,7 @@ export function ConsentScreen(props: {
         referensi dan tidak dipakai untuk diagnosis maupun perhitungan risiko kesehatan Anda.
       </Text>
       <Text style={styles.paragraph}>
-        Anda dapat berhenti mengirim data kapan saja dengan keluar dari akun EpicSehat di aplikasi ini.
+        Anda dapat berhenti sinkronisasi data kapan saja dengan keluar dari akun EpicSehat di aplikasi ini.
       </Text>
 
       {props.error ? <Text style={styles.error}>{props.error}</Text> : null}
@@ -210,6 +226,12 @@ export interface AccountCardProps {
   onUpload: () => void;
 }
 
+/** Penjelasan jadwal sinkronisasi otomatis; null bila sinkronisasi belum aktif (belum setuju atau dinonaktifkan klinik). */
+export function autoSyncNote(status: SyncStatus | null): string | null {
+  if (!status || !status.consentGranted || !status.syncEnabled) return null;
+  return `Sinkronisasi data dilakukan otomatis saat aplikasi terbuka, dan sesekali oleh sistem ponsel walau aplikasi tidak dibuka (jadwalnya mengikuti baterai ponsel, kira-kira tiap ${status.syncIntervals.fastMinutes} menit untuk detak jantung & langkah, lebih jarang untuk data lain).`;
+}
+
 /** Kartu beranda: keadaan sambungan ke EpicSehat dan aksi berikutnya. */
 export function AccountCard(props: AccountCardProps) {
   if (!props.ready) return null;
@@ -236,15 +258,14 @@ export function AccountCard(props: AccountCardProps) {
     );
   }
 
-  const signedIn = <Text style={styles.signedIn}>Masuk sebagai {props.session.patientName}</Text>;
+  const signedIn = <AccountIdentity name={props.session.patientName} />;
   const error = props.error ? <Text style={styles.cardError}>{props.error}</Text> : null;
 
   if (!props.status) {
     return (
       <Card
         tone={tone}
-        title="EpicSehat" flat
-        icon="cloud-upload-outline"
+        flat
         footer={
           <>
             <Button label="Coba lagi" onPress={props.onRetry} tone={tone} variant="outline" />
@@ -253,7 +274,7 @@ export function AccountCard(props: AccountCardProps) {
         }
       >
         {signedIn}
-        {error ?? <Subtitle>Memeriksa status akun...</Subtitle>}
+        {error ?? <Subtitle center>Memeriksa status akun...</Subtitle>}
       </Card>
     );
   }
@@ -262,8 +283,7 @@ export function AccountCard(props: AccountCardProps) {
     return (
       <Card
         tone={tone}
-        title="EpicSehat" flat
-        icon="cloud-upload-outline"
+        flat
         footer={
           <>
             <Button label="Beri persetujuan" onPress={props.onConsent} tone={tone} />
@@ -272,7 +292,7 @@ export function AccountCard(props: AccountCardProps) {
         }
       >
         {signedIn}
-        <Subtitle>Data belum dikirim. Persetujuan Anda diperlukan sebelum data dibagikan ke klinik.</Subtitle>
+        <Subtitle center>Data belum disinkronkan. Persetujuan Anda diperlukan sebelum data dibagikan ke klinik.</Subtitle>
         {error}
       </Card>
     );
@@ -280,9 +300,9 @@ export function AccountCard(props: AccountCardProps) {
 
   if (!props.status.syncEnabled) {
     return (
-      <Card tone={tone} title="EpicSehat" flat icon="cloud-upload-outline" >
+      <Card tone={tone} flat>
         {signedIn}
-        <Subtitle>Pengiriman data untuk akun ini sedang dinonaktifkan. Hubungi klinik Anda.</Subtitle>
+        <Subtitle center>Sinkronisasi data untuk akun ini sedang dinonaktifkan. Hubungi klinik Anda.</Subtitle>
         {error}
       </Card>
     );
@@ -291,12 +311,11 @@ export function AccountCard(props: AccountCardProps) {
   return (
     <Card
       tone={tone}
-      title="EpicSehat" flat
-      icon="cloud-check-outline"
+      flat
       footer={
         <>
           <Button
-            label={props.uploading ? 'Mengirim...' : 'Kirim sekarang'}
+            label={props.uploading ? 'Proses sinkronisasi...' : 'Sinkronisasi sekarang'}
             icon="cloud-upload-outline"
             onPress={props.onUpload}
             tone={tone}
@@ -308,14 +327,9 @@ export function AccountCard(props: AccountCardProps) {
       }
     >
       {signedIn}
-      <Text style={styles.uploadStatus}>
-        {props.lastUploadedAt ? `Terkirim terakhir ${timeOf(props.lastUploadedAt)}` : 'Belum ada data terkirim'}
+      <Text style={[styles.uploadStatus, !props.lastUploadedAt && styles.uploadStatusEmpty]}>
+        {props.lastUploadedAt ? `Sinkronisasi terakhir ${timeOf(props.lastUploadedAt)}` : 'Belum ada data tersinkronisasi'}
       </Text>
-      <Subtitle>
-        Dikirim otomatis selagi aplikasi terbuka, dan sesekali oleh sistem Android walau aplikasi tidak dibuka
-        (jadwalnya mengikuti baterai ponsel, kira-kira tiap {props.status.syncIntervals.fastMinutes} menit untuk
-        detak jantung & langkah, lebih jarang untuk data lain).
-      </Subtitle>
       {error}
     </Card>
   );
@@ -374,9 +388,14 @@ const styles = StyleSheet.create({
   bullet: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
   bulletText: { fontSize: 14, color: colors.ink, marginLeft: 8, flex: 1 },
   paragraph: { fontSize: 13, color: colors.muted, lineHeight: 19, marginTop: 14 },
-  signedIn: { fontSize: 15, fontWeight: '700', color: colors.ink },
-  uploadStatus: { fontSize: 13, fontWeight: '700', color: colors.ink, marginTop: 6 },
-  cardError: { fontSize: 12, color: colors.danger, marginTop: 6, lineHeight: 17 },
+  identity: { alignItems: 'center', marginBottom: 4 },
+  identityLabel: { fontSize: 13, fontWeight: '600', color: colors.muted, marginBottom: 26, textAlign: 'center' },
+  avatar: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: brand.mint },
+  avatarText: { fontSize: 20, fontWeight: '800', color: brand.navy },
+  identityName: { fontSize: 16, fontWeight: '700', color: colors.ink, marginTop: 8, textAlign: 'center' },
+  uploadStatus: { textAlign: 'center', fontSize: 13, fontWeight: '700', color: colors.ink, marginTop: 6 },
+  uploadStatusEmpty: { color: colors.muted, fontWeight: '400' },
+  cardError: { textAlign: 'center', fontSize: 12, color: colors.danger, marginTop: 6, lineHeight: 17 },
   batteryNotice: {
     flexDirection: 'row',
     backgroundColor: colors.surface,

@@ -1,25 +1,26 @@
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
-import { AccountCard, type AccountCardProps } from './Account';
-import { Button, Footer } from './components';
+import { AccountCard, autoSyncNote, type AccountCardProps } from './Account';
+import { Button, Footer, PlaceholderNote } from './components';
 import { MenuRow, SettingCard } from './settingParts';
-import { colors } from './theme';
 
 /**
  * Tab Epic. Belum masuk: tombol masuk dan ajakan "ingin dipantau". Sudah masuk:
- * kartu akun (status persetujuan/pengiriman), Raport singkat, fungsi lain, dan
- * Sign Out. Raport dan fungsi lain masih placeholder sampai API EpicSehat ada.
+ * kartu akun (status persetujuan/sinkronisasi), Pantauan EpicSehat, Wellness & Health
+ * Program, fungsi lain, dan Sign Out. Semua menu masih placeholder sampai API EpicSehat ada.
  */
 export function EpicScreen(props: AccountCardProps & { onSignOut: () => void }) {
   const confirmSignOut = () =>
     Alert.alert(
       'Sign Out dari EpicSehat?',
-      'Pengiriman data ke EpicSehat berhenti di ponsel ini. Data yang sudah terkirim tetap ada di EpicSehat, dan data di ponsel tidak dihapus.',
+      'Sinkronisasi data ke EpicSehat berhenti di ponsel ini. Data yang sudah tersinkronisasi tetap ada di EpicSehat, dan data di ponsel tidak dihapus.',
       [
         { text: 'Batal', style: 'cancel' },
         { text: 'Sign Out', style: 'destructive', onPress: props.onSignOut },
       ],
     );
+
+  const syncNote = autoSyncNote(props.status);
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
@@ -27,19 +28,24 @@ export function EpicScreen(props: AccountCardProps & { onSignOut: () => void }) 
 
       {props.session ? (
         <>
-          <SettingCard title="Raport singkat">
-            <Text style={styles.placeholder}>
-              Ringkasan raport kesehatan dari EpicSehat akan tampil di sini. Segera hadir.
-            </Text>
+          <SettingCard title="Pantauan EpicSehat">
+            <MenuRow first icon="file-chart-outline" title="Raport Singkat" value="Segera hadir" disabled />
+            <MenuRow icon="stethoscope" title="Interaksi Medis" value="Segera hadir" disabled />
+            <MenuRow icon="calendar-check-outline" title="Janji temu" value="Segera hadir" disabled />
+          </SettingCard>
+          <SettingCard title="Wellness & Health Program">
+            <MenuRow first icon="information-outline" title="Tentang Program" value="Segera hadir" disabled />
+            <MenuRow icon="medal-outline" title="Score Personal" value="Segera hadir" disabled />
+            <MenuRow icon="trophy-outline" title="Leaderboard" value="Segera hadir" disabled />
           </SettingCard>
           <SettingCard title="Fungsi lain">
-            <MenuRow first icon="calendar-check-outline" title="Janji temu" value="Segera hadir" disabled />
-            <MenuRow icon="file-document-outline" title="Hasil pemeriksaan" value="Segera hadir" disabled />
-            <MenuRow icon="chat-outline" title="Pesan dari klinik" value="Segera hadir" disabled />
+            <MenuRow first icon="chat-outline" title="Pesan dari klinik" value="Segera hadir" disabled />
+            <MenuRow icon="lifebuoy" title="Bantuan Teknis" value="Segera hadir" disabled />
           </SettingCard>
           <View style={styles.signOut}>
             <Button label="Sign Out" icon="logout" onPress={confirmSignOut} variant="outline" />
           </View>
+          {syncNote ? <PlaceholderNote text={syncNote} /> : null}
         </>
       ) : (
         <Footer />
@@ -50,6 +56,5 @@ export function EpicScreen(props: AccountCardProps & { onSignOut: () => void }) 
 
 const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 110 },
-  placeholder: { fontSize: 13, color: colors.muted, lineHeight: 19 },
   signOut: { marginTop: 8 },
 });

@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { MetricDetail, type MetricDetailProps } from './MetricDetail';
-import type { MetricKey } from './metrics';
-import { brand, colors } from './theme';
+import { METRICS, type MetricKey } from './metrics';
+import { colors, type Tone } from './theme';
 
-// Tekanan darah tidak punya riwayat harian di perangkat (lihat dailyLabel di metrics.ts),
-// jadi tidak masuk pilihan di tab Jurnal - tetap bisa diukur & dilihat dari kartu Sehat.
+// Tekanan darah SENGAJA tidak masuk Jurnal: nilainya perkiraan non-diagnosis (referensi), jangan sampai dipakai
+// untuk keperluan medis. Fungsinya tetap ada di kartu Sehat (keputusan 2026-12-18).
 const HISTORY_METRICS: { key: MetricKey; label: string }[] = [
   { key: 'activity', label: 'Aktif Level' },
   { key: 'heart', label: 'Detak Jantung' },
@@ -17,7 +17,23 @@ const HISTORY_METRICS: { key: MetricKey; label: string }[] = [
 ];
 const COLUMNS = 3;
 
-/** Tab "Jurnal": pilih parameter lewat matriks tombol 2 baris x 3 kolom, lalu telusuri hari/minggu lewat MetricDetail. */
+/** Campur warna hex #rrggbb dengan putih; amount 0 = warna asli, 1 = putih. */
+const lighten = (hex: string, amount: number) => {
+  const channel = (offset: number) => Math.round(parseInt(hex.slice(offset, offset + 2), 16) * (1 - amount) + 255 * amount);
+  return `rgb(${channel(1)}, ${channel(3)}, ${channel(5)})`;
+};
+
+/**
+ * Gradasi tombol terpilih dari dua arah: warna aksen di kedua ujung, menerang ke tengah. Tengahnya hanya
+ * sedikit lebih terang supaya teks putih tetap terbaca.
+ */
+const activeGradient = (tone: Tone) => `linear-gradient(90deg, ${tone.accent} 0%, ${lighten(tone.accent, 0.3)} 50%, ${tone.accent} 100%)`;
+
+/**
+ * Tab "Jurnal": pilih parameter lewat matriks tombol 2 baris x 3 kolom, lalu telusuri hari/minggu lewat MetricDetail.
+ * Tiap tombol memakai gradasi tema parameternya (sama dengan kartu di Sehat); yang dipilih memakai gradasi
+ * dua arah warna aksen, garis tepi aksen, dan teks putih.
+ */
 export function HistoryScreen(props: Omit<MetricDetailProps, 'metric' | 'onBack'>) {
   const [metric, setMetric] = useState<MetricKey>(HISTORY_METRICS[0].key);
   const rows = [HISTORY_METRICS.slice(0, COLUMNS), HISTORY_METRICS.slice(COLUMNS)];
@@ -29,15 +45,16 @@ export function HistoryScreen(props: Omit<MetricDetailProps, 'metric' | 'onBack'
           <View key={rowIndex} style={styles.row}>
             {row.map((option) => {
               const active = option.key === metric;
+              const { tone } = METRICS[option.key];
               return (
                 <Pressable
                   key={option.key}
                   onPress={() => setMetric(option.key)}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
-                  style={[styles.button, active && styles.buttonActive]}
+                  style={[styles.button, { backgroundImage: active ? activeGradient(tone) : tone.gradient, borderColor: active ? tone.accent : colors.border }]}
                 >
-                  <Text style={[styles.buttonText, active && styles.buttonTextActive]} numberOfLines={1} adjustsFontSizeToFit>
+                  <Text style={[styles.buttonText, { color: active ? '#ffffff' : colors.muted }]} numberOfLines={1} adjustsFontSizeToFit>
                     {option.label}
                   </Text>
                 </Pressable>
@@ -63,11 +80,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 4,
     borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderWidth: 2,
   },
-  buttonActive: { backgroundColor: brand.mint, borderColor: brand.navy },
-  buttonText: { fontSize: 13, fontWeight: '700', color: colors.muted },
-  buttonTextActive: { color: brand.navy },
+  buttonText: { fontSize: 13, fontWeight: '700' },
 });

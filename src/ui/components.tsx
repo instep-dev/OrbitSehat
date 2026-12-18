@@ -13,7 +13,8 @@ export function Icon(props: { name: IconName; size: number; color: string }) {
 /** Kartu bergradasi. Dengan `icon`, ikon metrik tampil di sisi kanan; dengan `onPress`, kartu bisa ditekan. */
 export function Card(props: {
   tone: Tone;
-  title: string;
+  /** Tanpa judul (dan tanpa badge), baris judul tidak ditampilkan. */
+  title?: string;
   badge?: string;
   icon?: IconName;
   onPress?: () => void;
@@ -28,14 +29,16 @@ export function Card(props: {
     <>
     <View style={styles.cardRow}>
       <View style={styles.cardBody}>
-        <View style={styles.cardHeader}>
-          <Text style={[styles.cardTitle, { color: props.tone.ink }]}>{props.title}</Text>
-          {props.badge ? (
-            <View style={[styles.badge, { backgroundColor: props.tone.track }]}>
-              <Text style={[styles.badgeText, { color: props.tone.ink }]}>{props.badge}</Text>
-            </View>
-          ) : null}
-        </View>
+        {props.title || props.badge ? (
+          <View style={styles.cardHeader}>
+            {props.title ? <Text style={[styles.cardTitle, { color: props.tone.ink }]}>{props.title}</Text> : null}
+            {props.badge ? (
+              <View style={[styles.badge, { backgroundColor: props.tone.track }]}>
+                <Text style={[styles.badgeText, { color: props.tone.ink }]}>{props.badge}</Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
         {props.children}
       </View>
       {props.icon ? (
@@ -53,7 +56,7 @@ export function Card(props: {
     <Pressable
       onPress={props.onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${props.title}, buka detail`}
+      accessibilityLabel={`${props.title ?? 'Kartu'}, buka detail`}
       style={({ pressed }) => [styles.card, background, pressed && styles.pressed]}
     >
       {body}
@@ -71,8 +74,8 @@ export function BigValue(props: { value: string; unit?: string; tone: Tone }) {
   );
 }
 
-export function Subtitle(props: { children: ReactNode }) {
-  return <Text style={styles.subtitle}>{props.children}</Text>;
+export function Subtitle(props: { children: ReactNode; center?: boolean }) {
+  return <Text style={[styles.subtitle, props.center && styles.subtitleCenter]}>{props.children}</Text>;
 }
 
 export function Stats(props: { items: { label: string; value: string }[] }) {
@@ -373,9 +376,10 @@ export function PlaceholderNote(props: { text?: string; lines?: string[] }) {
 }
 
 const styles = StyleSheet.create({
+  subtitleCenter: { textAlign: 'center' },
   placeholder: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     borderWidth: 1,
     borderStyle: 'dashed',
     borderColor: colors.border,

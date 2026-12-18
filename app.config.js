@@ -16,7 +16,7 @@ module.exports = {
     icon: './assets/icon.png',
     userInterfaceStyle: 'light',
     ios: {
-      supportsTablet: true,
+      supportsTablet: false,
       bundleIdentifier: IS_DEV ? 'com.orbitsehat.app.dev' : 'com.orbitsehat.app',
       config: {
         // Hanya HTTPS dan penyimpanan aman bawaan sistem: dikecualikan dari aturan ekspor enkripsi Apple.
