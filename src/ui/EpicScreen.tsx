@@ -1,7 +1,10 @@
+import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AccountCard, autoSyncNote, type AccountCardProps } from './Account';
 import { Button, Footer, PlaceholderNote } from './components';
+import { EpicPlaceholderPage } from './EpicPlaceholderPage';
+import type { IconName } from './metrics';
 import { MenuRow, SettingCard } from './settingParts';
 
 /**
@@ -9,7 +12,54 @@ import { MenuRow, SettingCard } from './settingParts';
  * kartu akun (status persetujuan/sinkronisasi), Pantauan EpicSehat, Wellness & Health
  * Program, fungsi lain, dan Sign Out. Semua menu masih placeholder sampai API EpicSehat ada.
  */
+type MenuItem = { title: string; icon: IconName };
+
+const MENU: { title: string; items: MenuItem[] }[] = [
+  {
+    title: 'Pantauan EpicSehat',
+    items: [
+      { title: 'Raport Singkat', icon: 'file-chart-outline' },
+      { title: 'Interaksi Medis', icon: 'stethoscope' },
+      { title: 'Janji Konsul', icon: 'calendar-check-outline' },
+    ],
+  },
+  {
+    title: 'Check-in Medis',
+    items: [
+      { title: 'Gula Darah', icon: 'water-outline' },
+      { title: 'Profil Lemak', icon: 'flask-outline' },
+      { title: 'Tekanan Darah', icon: 'heart-pulse' },
+      { title: 'HbA1C', icon: 'test-tube' },
+      { title: 'Asam Urat', icon: 'bone' },
+      { title: 'Kepatuhan Obat', icon: 'pill' },
+    ],
+  },
+  {
+    title: 'Check-in Lifestyle',
+    items: [
+      { title: 'Foto Makanan', icon: 'food-apple-outline' },
+      { title: 'Foto Aktifitas', icon: 'camera-outline' },
+    ],
+  },
+  {
+    title: 'Wellness & Health Program',
+    items: [
+      { title: 'Tentang Program', icon: 'information-outline' },
+      { title: 'Score Personal', icon: 'medal-outline' },
+      { title: 'Leaderboard', icon: 'trophy-outline' },
+    ],
+  },
+  {
+    title: 'Fungsi lain',
+    items: [
+      { title: 'Pesan dari klinik', icon: 'chat-outline' },
+      { title: 'Bantuan Teknis', icon: 'lifebuoy' },
+    ],
+  },
+];
+
 export function EpicScreen(props: AccountCardProps & { onSignOut: () => void }) {
+  const [page, setPage] = useState<MenuItem | null>(null);
   const confirmSignOut = () =>
     Alert.alert(
       'Sign Out dari EpicSehat?',
@@ -22,26 +72,29 @@ export function EpicScreen(props: AccountCardProps & { onSignOut: () => void }) 
 
   const syncNote = autoSyncNote(props.status);
 
+  if (props.session && page) {
+    return <EpicPlaceholderPage title={page.title} icon={page.icon} onBack={() => setPage(null)} />;
+  }
+
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <AccountCard {...props} />
 
       {props.session ? (
         <>
-          <SettingCard title="Pantauan EpicSehat">
-            <MenuRow first icon="file-chart-outline" title="Raport Singkat" value="Segera hadir" disabled />
-            <MenuRow icon="stethoscope" title="Interaksi Medis" value="Segera hadir" disabled />
-            <MenuRow icon="calendar-check-outline" title="Janji temu" value="Segera hadir" disabled />
-          </SettingCard>
-          <SettingCard title="Wellness & Health Program">
-            <MenuRow first icon="information-outline" title="Tentang Program" value="Segera hadir" disabled />
-            <MenuRow icon="medal-outline" title="Score Personal" value="Segera hadir" disabled />
-            <MenuRow icon="trophy-outline" title="Leaderboard" value="Segera hadir" disabled />
-          </SettingCard>
-          <SettingCard title="Fungsi lain">
-            <MenuRow first icon="chat-outline" title="Pesan dari klinik" value="Segera hadir" disabled />
-            <MenuRow icon="lifebuoy" title="Bantuan Teknis" value="Segera hadir" disabled />
-          </SettingCard>
+          {MENU.map((group) => (
+            <SettingCard key={group.title} title={group.title}>
+              {group.items.map((item, index) => (
+                <MenuRow
+                  key={item.title}
+                  first={index === 0}
+                  icon={item.icon}
+                  title={item.title}
+                  onPress={() => setPage(item)}
+                />
+              ))}
+            </SettingCard>
+          ))}
           <View style={styles.signOut}>
             <Button label="Sign Out" icon="logout" onPress={confirmSignOut} variant="outline" />
           </View>

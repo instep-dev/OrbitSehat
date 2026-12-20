@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon } from './components';
 import type { IconName } from './metrics';
 import { brand, colors } from './theme';
+import { inter } from './typography';
 
 /** Kartu putih dengan judul; isinya biasanya deretan MenuRow. */
 export function SettingCard(props: { title: string; children: ReactNode }) {
@@ -81,7 +82,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     boxShadow: '0px 6px 16px rgba(16, 36, 62, 0.07)',
   },
-  cardTitle: { fontSize: 15, fontWeight: '800', color: brand.navy, marginBottom: 4 },
+  cardTitle: { fontSize: 15, letterSpacing: -0.24, fontFamily: inter.bold, color: brand.navy, marginBottom: 4 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, minHeight: 48 },
   rowDivider: { borderTopWidth: 1, borderTopColor: colors.border },
   pressed: { opacity: 0.6 },
@@ -94,9 +95,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#e7fdf5',
     marginRight: 12,
   },
-  rowTitle: { flex: 1, fontSize: 14, fontWeight: '600', color: colors.ink },
+  rowTitle: { flex: 1, fontSize: 14, letterSpacing: -0.16, fontFamily: inter.semibold, color: colors.ink },
   rowDisabled: { color: colors.faint },
-  rowValue: { fontSize: 13, color: colors.muted, marginLeft: 8, marginRight: 4, maxWidth: '45%', textAlign: 'right' },
+  rowValue: { fontFamily: inter.regular, fontSize: 13, letterSpacing: -0.08, color: colors.muted, marginLeft: 8, marginRight: 4, maxWidth: '45%', textAlign: 'right' },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 },
-  headerTitle: { fontSize: 20, fontWeight: '800', color: colors.ink, marginLeft: 12 },
+  headerTitle: { fontSize: 20, letterSpacing: 0.38, fontFamily: inter.bold, color: colors.ink, marginLeft: 12 },
 });

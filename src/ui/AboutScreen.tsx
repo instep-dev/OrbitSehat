@@ -5,6 +5,7 @@ import type { RemoteConfig } from '../config/remoteConfig';
 import { AppVersionInfo } from './AppVersionInfo';
 import { MenuRow, ScreenHeader, SettingCard } from './settingParts';
 import { brand, colors } from './theme';
+import { inter } from './typography';
 
 /** Tentang Orbita: nama, versi dan build number, kode yang berjalan (APK/OTA), serta Privacy Policy dan Term of Use. */
 export function AboutScreen(props: {
@@ -54,6 +55,6 @@ export function AboutScreen(props: {
 const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 40 },
   brandBlock: { alignItems: 'center', paddingVertical: 28 },
-  brand: { fontSize: 26, fontWeight: '800', color: brand.navy },
-  credit: { fontSize: 13, color: colors.muted, marginTop: 6 },
+  brand: { fontSize: 26, letterSpacing: 0.36, fontFamily: inter.bold, color: brand.navy },
+  credit: { fontFamily: inter.regular, fontSize: 13, letterSpacing: -0.08, color: colors.muted, marginTop: 6 },
 });

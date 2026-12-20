@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } fro
 import type { ActivityLevel } from './activityLevel';
 import { Icon } from './components';
 import { brand, colors, tones } from './theme';
+import { inter, ios } from './typography';
 
 /** Rasio lebar:tinggi kartu (2.9 dipendekkan ~20%); dipakai Dashboard untuk menghitung tingginya. */
 export const ACTIVITY_CARD_RATIO = 3.6;
@@ -76,8 +77,8 @@ const styles = StyleSheet.create({
     marginRight: 16,
   },
   body: { flex: 1, justifyContent: 'center' },
-  status: { fontSize: 12, fontWeight: '600', color: colors.muted, marginTop: 4 },
+  status: { ...ios.footnote, fontFamily: inter.semibold, color: colors.muted, marginTop: 4 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  steps: { fontSize: 20, fontWeight: '800', color: tones.activity.accent },
-  target: { fontSize: 11, color: colors.muted, marginLeft: 8, flexShrink: 1 },
+  steps: { ...ios.title3, fontFamily: inter.bold, fontVariant: ['tabular-nums'], color: tones.activity.accent },
+  target: { ...ios.caption2, color: colors.muted, marginLeft: 8, flexShrink: 1 },
 });

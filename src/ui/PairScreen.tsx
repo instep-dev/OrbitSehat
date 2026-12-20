@@ -4,6 +4,7 @@ import { APP_NAME } from '../branding';
 import type { Phase, ScannedDevice } from '../hooks/useDeviceConnection';
 import { Button, Icon } from './components';
 import { colors, heroGradient } from './theme';
+import { inter } from './typography';
 
 /** Layar pindai & pilih perangkat. Salah satu layar biasa - bisa dibuka dan ditutup kapan saja, tanpa memengaruhi tab. */
 export function PairScreen(props: {
@@ -89,14 +90,14 @@ const styles = StyleSheet.create({
   welcome: { flex: 1, paddingHorizontal: 16, paddingTop: 8 },
   back: { alignSelf: 'flex-start', paddingVertical: 8 },
   hero: { borderRadius: 24, padding: 24, borderWidth: 1, borderColor: colors.border },
-  brand: { fontSize: 30, fontWeight: '800', color: colors.ink },
-  tagline: { fontSize: 15, color: colors.muted, marginTop: 6, lineHeight: 21 },
+  brand: { fontSize: 30, letterSpacing: 0.36, fontFamily: inter.bold, color: colors.ink },
+  tagline: { fontFamily: inter.regular, fontSize: 15, letterSpacing: -0.24, color: colors.muted, marginTop: 6, lineHeight: 21 },
   connecting: { alignItems: 'center', marginTop: 20 },
-  connectingText: { color: colors.muted, marginTop: 8 },
-  hint: { fontSize: 12, color: colors.muted, marginTop: 12, lineHeight: 17 },
+  connectingText: { fontFamily: inter.regular, color: colors.muted, marginTop: 8 },
+  hint: { fontFamily: inter.regular, fontSize: 12, color: colors.muted, marginTop: 12, lineHeight: 17 },
   devPreviewLink: { alignSelf: 'center', marginTop: 14, paddingVertical: 4 },
-  devPreviewText: { fontSize: 12, fontWeight: '700', color: colors.faint, textDecorationLine: 'underline' },
-  listTitle: { fontSize: 13, fontWeight: '700', color: colors.muted, marginTop: 20, marginBottom: 4 },
+  devPreviewText: { fontSize: 12, fontFamily: inter.bold, color: colors.faint, textDecorationLine: 'underline' },
+  listTitle: { fontSize: 13, letterSpacing: -0.08, fontFamily: inter.bold, color: colors.muted, marginTop: 20, marginBottom: 4 },
   device: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -109,8 +110,8 @@ const styles = StyleSheet.create({
   },
   deviceLikely: { borderColor: '#1c6dd0', borderWidth: 1.5 },
   deviceInfo: { flex: 1 },
-  deviceName: { color: colors.ink, fontSize: 16, fontWeight: '700' },
-  deviceMeta: { color: colors.muted, fontSize: 12, marginTop: 2 },
+  deviceName: { color: colors.ink, fontSize: 16, letterSpacing: -0.32, fontFamily: inter.bold },
+  deviceMeta: { color: colors.muted, fontFamily: inter.regular, fontSize: 12, marginTop: 2 },
   compatible: { backgroundColor: '#dbe9ff', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  compatibleText: { color: '#123f7a', fontSize: 11, fontWeight: '700' },
+  compatibleText: { color: '#123f7a', fontSize: 11, letterSpacing: 0.07, fontFamily: inter.bold },
 });

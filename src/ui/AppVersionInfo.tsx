@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { describeAppVersion } from './appVersion';
 import { colors } from './theme';
+import { inter } from './typography';
 
 /** Versi aplikasi dan kode yang sedang berjalan (APK bawaan atau update OTA) - lihat appVersion.ts. */
 export function AppVersionInfo() {
@@ -28,6 +29,6 @@ export function AppVersionInfo() {
 
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center', paddingVertical: 14, paddingHorizontal: 16 },
-  headline: { fontSize: 12, fontWeight: '600', color: colors.muted, textAlign: 'center' },
-  detail: { fontSize: 11, color: colors.faint, marginTop: 2, textAlign: 'center', lineHeight: 15 },
+  headline: { fontSize: 12, fontFamily: inter.semibold, color: colors.muted, textAlign: 'center' },
+  detail: { fontFamily: inter.regular, fontSize: 11, letterSpacing: 0.07, color: colors.faint, marginTop: 2, textAlign: 'center', lineHeight: 15 },
 });

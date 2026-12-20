@@ -2,6 +2,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import { colors } from './theme';
 import type { StatusBadgeModel } from './syncBadge';
+import { inter } from './typography';
 
 const PALETTE = {
   busy: { background: '#fff4c2', text: '#7a5b00' },
@@ -34,7 +35,7 @@ export function StatusBadge(props: { model: StatusBadgeModel | null; onAction: (
 }
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', top: 8, left: 16, right: 16, zIndex: 5 },
+  wrap: { position: 'absolute', top: 23, left: 16, right: 16, zIndex: 5 },
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -44,6 +45,6 @@ const styles = StyleSheet.create({
     boxShadow: '0px 4px 12px rgba(16, 36, 62, 0.12)',
   },
   spinner: { marginRight: 8 },
-  text: { flex: 1, fontSize: 12.5, fontWeight: '600' },
-  action: { fontSize: 12.5, fontWeight: '800', color: '#1c6dd0', marginLeft: 10 },
+  text: { flex: 1, fontSize: 12.5, letterSpacing: -0.04, fontFamily: inter.semibold },
+  action: { fontSize: 12.5, letterSpacing: -0.04, fontFamily: inter.bold, color: '#1c6dd0', marginLeft: 10 },
 });

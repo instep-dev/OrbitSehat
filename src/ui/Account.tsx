@@ -9,6 +9,7 @@ import { Button, Card, Icon, Subtitle } from './components';
 import { initialsOf } from './initials';
 import { pad } from './metrics';
 import { brand, colors, tones } from './theme';
+import { inter } from './typography';
 
 /** Identitas akun yang terhubung: label, avatar berinisial, lalu nama pasien. */
 function AccountIdentity(props: { name: string }) {
@@ -337,7 +338,7 @@ export function AccountCard(props: AccountCardProps) {
 
 const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 110 },
-  screenTitle: { fontSize: 22, fontWeight: '800', color: colors.ink, marginBottom: 14 },
+  screenTitle: { fontSize: 22, letterSpacing: 0.35, fontFamily: inter.bold, color: colors.ink, marginBottom: 14 },
   deviceCard: {
     backgroundColor: colors.surface,
     borderRadius: 20,
@@ -351,14 +352,14 @@ const styles = StyleSheet.create({
   onlineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#1f9d55', marginRight: 6 },
   offlineDot: { backgroundColor: colors.faint },
   deviceActions: { marginTop: 10 },
-  cacheNote: { fontSize: 13, color: colors.muted, lineHeight: 19 },
-  deviceName: { fontSize: 16, fontWeight: '700', color: colors.ink },
-  deviceBattery: { fontSize: 13, color: colors.muted, marginTop: 2 },
-  syncStatus: { fontSize: 13, fontWeight: '700', color: colors.ink, marginTop: 6 },
+  cacheNote: { fontFamily: inter.regular, fontSize: 13, letterSpacing: -0.08, color: colors.muted, lineHeight: 19 },
+  deviceName: { fontSize: 16, letterSpacing: -0.32, fontFamily: inter.bold, color: colors.ink },
+  deviceBattery: { fontFamily: inter.regular, fontSize: 13, letterSpacing: -0.08, color: colors.muted, marginTop: 2 },
+  syncStatus: { fontSize: 13, letterSpacing: -0.08, fontFamily: inter.bold, color: colors.ink, marginTop: 6 },
   header: { flexDirection: 'row', alignItems: 'center' },
-  headerTitle: { fontSize: 20, fontWeight: '800', color: colors.ink, marginLeft: 12 },
-  lead: { fontSize: 14, color: colors.muted, lineHeight: 20, marginTop: 12, marginBottom: 8 },
-  label: { fontSize: 13, fontWeight: '700', color: colors.ink, marginTop: 14, marginBottom: 6 },
+  headerTitle: { fontSize: 20, letterSpacing: 0.38, fontFamily: inter.bold, color: colors.ink, marginLeft: 12 },
+  lead: { fontFamily: inter.regular, fontSize: 14, letterSpacing: -0.16, color: colors.muted, lineHeight: 20, marginTop: 12, marginBottom: 8 },
+  label: { fontSize: 13, letterSpacing: -0.08, fontFamily: inter.bold, color: colors.ink, marginTop: 14, marginBottom: 6 },
   input: {
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -366,7 +367,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    fontSize: 16,
+    fontFamily: inter.regular, fontSize: 16, letterSpacing: -0.32,
     color: colors.ink,
   },
   passwordRow: { justifyContent: 'center' },
@@ -378,24 +379,24 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 12,
     marginTop: 14,
-    fontSize: 13,
+    fontFamily: inter.regular, fontSize: 13, letterSpacing: -0.08,
   },
   action: { marginTop: 20 },
   secondary: { marginTop: 10 },
   linkWrap: { alignSelf: 'center', marginTop: 16, paddingVertical: 4 },
-  link: { fontSize: 14, fontWeight: '700', color: '#1c6dd0' },
-  small: { fontSize: 12, color: colors.muted, textAlign: 'center', marginTop: 10, lineHeight: 17 },
+  link: { fontSize: 14, letterSpacing: -0.16, fontFamily: inter.bold, color: '#1c6dd0' },
+  small: { fontFamily: inter.regular, fontSize: 12, color: colors.muted, textAlign: 'center', marginTop: 10, lineHeight: 17 },
   bullet: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
-  bulletText: { fontSize: 14, color: colors.ink, marginLeft: 8, flex: 1 },
-  paragraph: { fontSize: 13, color: colors.muted, lineHeight: 19, marginTop: 14 },
+  bulletText: { fontFamily: inter.regular, fontSize: 14, letterSpacing: -0.16, color: colors.ink, marginLeft: 8, flex: 1 },
+  paragraph: { fontFamily: inter.regular, fontSize: 13, letterSpacing: -0.08, color: colors.muted, lineHeight: 19, marginTop: 14 },
   identity: { alignItems: 'center', marginBottom: 4 },
-  identityLabel: { fontSize: 13, fontWeight: '600', color: colors.muted, marginBottom: 26, textAlign: 'center' },
+  identityLabel: { fontSize: 13, letterSpacing: -0.08, fontFamily: inter.semibold, color: colors.muted, marginBottom: 26, textAlign: 'center' },
   avatar: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: brand.mint },
-  avatarText: { fontSize: 20, fontWeight: '800', color: brand.navy },
-  identityName: { fontSize: 16, fontWeight: '700', color: colors.ink, marginTop: 8, textAlign: 'center' },
-  uploadStatus: { textAlign: 'center', fontSize: 13, fontWeight: '700', color: colors.ink, marginTop: 6 },
-  uploadStatusEmpty: { color: colors.muted, fontWeight: '400' },
-  cardError: { textAlign: 'center', fontSize: 12, color: colors.danger, marginTop: 6, lineHeight: 17 },
+  avatarText: { fontSize: 20, letterSpacing: 0.38, fontFamily: inter.bold, color: brand.navy },
+  identityName: { fontSize: 16, letterSpacing: -0.32, fontFamily: inter.bold, color: colors.ink, marginTop: 8, textAlign: 'center' },
+  uploadStatus: { textAlign: 'center', fontSize: 13, letterSpacing: -0.08, fontFamily: inter.bold, color: colors.ink, marginTop: 6 },
+  uploadStatusEmpty: { color: colors.muted, fontFamily: inter.regular },
+  cardError: { textAlign: 'center', fontFamily: inter.regular, fontSize: 12, color: colors.danger, marginTop: 6, lineHeight: 17 },
   batteryNotice: {
     flexDirection: 'row',
     backgroundColor: colors.surface,
@@ -406,7 +407,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   batteryText: { flex: 1, marginLeft: 10 },
-  batteryTitle: { fontSize: 13, fontWeight: '700', color: tones.stress.ink },
-  batteryBody: { fontSize: 12, color: tones.stress.ink, lineHeight: 17, marginTop: 2 },
-  batteryAction: { fontSize: 13, fontWeight: '700', color: '#1c6dd0', marginTop: 8 },
+  batteryTitle: { fontSize: 13, letterSpacing: -0.08, fontFamily: inter.bold, color: tones.stress.ink },
+  batteryBody: { fontFamily: inter.regular, fontSize: 12, color: tones.stress.ink, lineHeight: 17, marginTop: 2 },
+  batteryAction: { fontSize: 13, letterSpacing: -0.08, fontFamily: inter.bold, color: '#1c6dd0', marginTop: 8 },
 });

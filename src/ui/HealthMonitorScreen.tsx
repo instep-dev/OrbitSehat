@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text } from 'react-native';
 import { AutoMeasureCard, type AutoMeasureCardProps } from './AutoMeasureCard';
 import { ScreenHeader } from './settingParts';
 import { colors } from './theme';
+import { inter } from './typography';
 
 /**
  * Subhalaman Health Monitor > Pengukuran Otomatis. Saklarnya hanya ada untuk
@@ -32,5 +33,5 @@ export function HealthMonitorScreen(props: {
 
 const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 40 },
-  empty: { fontSize: 14, color: colors.muted, lineHeight: 21, marginTop: 16 },
+  empty: { fontFamily: inter.regular, fontSize: 14, letterSpacing: -0.16, color: colors.muted, lineHeight: 21, marginTop: 16 },
 });

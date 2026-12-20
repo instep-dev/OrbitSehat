@@ -4,6 +4,7 @@ import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-nativ
 
 import { Button } from './components';
 import { brand, colors, tones } from './theme';
+import { inter } from './typography';
 
 const mintTone = { ...tones.neutral, accent: brand.mint };
 
@@ -133,10 +134,10 @@ export function ChoiceDialog<T extends string>(props: {
 const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(16, 36, 62, 0.45)', justifyContent: 'center', padding: 24 },
   dialog: { backgroundColor: colors.surface, borderRadius: 22, padding: 20 },
-  title: { fontSize: 18, fontWeight: '800', color: brand.navy },
-  lead: { fontSize: 13, color: colors.muted, lineHeight: 19, marginTop: 6 },
+  title: { fontSize: 18, letterSpacing: -0.15, fontFamily: inter.bold, color: brand.navy },
+  lead: { fontFamily: inter.regular, fontSize: 13, letterSpacing: -0.08, color: colors.muted, lineHeight: 19, marginTop: 6 },
   field: { marginTop: 14 },
-  label: { fontSize: 13, fontWeight: '700', color: colors.ink, marginBottom: 6 },
+  label: { fontSize: 13, letterSpacing: -0.08, fontFamily: inter.bold, color: colors.ink, marginBottom: 6 },
   input: {
     backgroundColor: colors.background,
     borderWidth: 1,
@@ -144,12 +145,12 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 11,
-    fontSize: 17,
+    fontFamily: inter.regular, fontSize: 17, letterSpacing: -0.41,
     color: colors.ink,
   },
   shortcut: { alignSelf: 'flex-start', marginTop: 12, paddingVertical: 4 },
-  shortcutText: { fontSize: 13, fontWeight: '700', color: '#1c6dd0' },
-  error: { fontSize: 12, color: colors.danger, marginTop: 10, lineHeight: 17 },
+  shortcutText: { fontSize: 13, letterSpacing: -0.08, fontFamily: inter.bold, color: '#1c6dd0' },
+  error: { fontFamily: inter.regular, fontSize: 12, color: colors.danger, marginTop: 10, lineHeight: 17 },
   actions: { flexDirection: 'row', gap: 10, marginTop: 18 },
   action: { flex: 1 },
   choices: { flexDirection: 'row', gap: 12, marginTop: 16 },
@@ -163,5 +164,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   choiceActive: { backgroundColor: brand.mint, borderColor: brand.navy },
-  choiceText: { fontSize: 16, fontWeight: '700', color: brand.navy },
+  choiceText: { fontSize: 16, letterSpacing: -0.32, fontFamily: inter.bold, color: brand.navy },
 });

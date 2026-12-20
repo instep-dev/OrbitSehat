@@ -14,6 +14,7 @@ import {
   type OnboardingStep,
 } from './onboardingModel';
 import { brand, colors, tones } from './theme';
+import { inter } from './typography';
 
 const mintTone = { ...tones.neutral, accent: brand.mint };
 
@@ -369,9 +370,9 @@ const styles = StyleSheet.create({
   content: { flexGrow: 1, padding: 20, paddingBottom: 20 },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   backSpacer: { width: 26, height: 26 },
-  progress: { fontSize: 12, fontWeight: '700', color: colors.muted },
-  title: { fontSize: 26, fontWeight: '800', color: brand.navy, marginTop: 8 },
-  lead: { fontSize: 14, color: colors.muted, lineHeight: 21, marginTop: 8 },
+  progress: { fontSize: 12, fontFamily: inter.bold, color: colors.muted },
+  title: { fontSize: 26, letterSpacing: 0.36, fontFamily: inter.bold, color: brand.navy, marginTop: 8 },
+  lead: { fontFamily: inter.regular, fontSize: 14, letterSpacing: -0.16, color: colors.muted, lineHeight: 21, marginTop: 8 },
   body: { marginTop: 20 },
   // Satu-satunya bagian yang boleh mengecil saat isi langkah lebih banyak.
   illustration: { alignItems: 'center', justifyContent: 'center', flexShrink: 1, minHeight: 110 },
@@ -398,8 +399,8 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   checkboxOn: { backgroundColor: brand.mint, borderColor: brand.navy },
-  agreeText: { flex: 1, fontSize: 14, color: colors.ink, lineHeight: 22 },
-  link: { color: '#1c6dd0', fontWeight: '700', textDecorationLine: 'underline' },
+  agreeText: { flex: 1, fontFamily: inter.regular, fontSize: 14, letterSpacing: -0.16, color: colors.ink, lineHeight: 22 },
+  link: { color: '#1c6dd0', fontFamily: inter.bold, textDecorationLine: 'underline' },
   choices: { flexDirection: 'row', gap: 12 },
   choice: {
     flex: 1,
@@ -412,9 +413,9 @@ const styles = StyleSheet.create({
   },
   choiceMale: { backgroundColor: '#cfe6ff', borderColor: '#1c6dd0' },
   choiceFemale: { backgroundColor: '#ffd9e6', borderColor: '#d6336c' },
-  choiceText: { fontSize: 17, fontWeight: '700', color: brand.navy },
+  choiceText: { fontSize: 17, letterSpacing: -0.41, fontFamily: inter.bold, color: brand.navy },
   field: { marginBottom: 16 },
-  label: { fontSize: 13, fontWeight: '700', color: colors.ink, marginBottom: 6 },
+  label: { fontSize: 13, letterSpacing: -0.08, fontFamily: inter.bold, color: colors.ink, marginBottom: 6 },
   input: {
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -422,14 +423,14 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    fontSize: 18,
+    fontFamily: inter.regular, fontSize: 18, letterSpacing: -0.15,
     color: colors.ink,
   },
   inputInvalid: { borderColor: colors.danger },
-  error: { fontSize: 12, color: colors.danger, marginTop: 4 },
-  ok: { fontSize: 13, fontWeight: '700', color: tones.activity.accent, marginTop: 12 },
-  warn: { fontSize: 13, color: tones.stress.ink, lineHeight: 19, marginTop: 12 },
-  note: { fontSize: 13, color: colors.muted, lineHeight: 19, marginTop: 16, fontStyle: 'italic' },
+  error: { fontFamily: inter.regular, fontSize: 12, color: colors.danger, marginTop: 4 },
+  ok: { fontSize: 13, letterSpacing: -0.08, fontFamily: inter.bold, color: tones.activity.accent, marginTop: 12 },
+  warn: { fontFamily: inter.regular, fontSize: 13, letterSpacing: -0.08, color: tones.stress.ink, lineHeight: 19, marginTop: 12 },
+  note: { fontFamily: inter.regular, fontSize: 13, letterSpacing: -0.08, color: colors.muted, lineHeight: 19, marginTop: 16, fontStyle: 'italic' },
   actions: { marginTop: 8 },
   // Tanpa "Lewati": tombol utama dinaikkan ~100px dari tepi bawah.
   actionsRaised: { marginBottom: 100 },
@@ -447,5 +448,5 @@ const styles = StyleSheet.create({
   // Langkah berat & tinggi badan punya dua isian (~90px lebih panjang): jarak ke "Lewati"
   // dipersempit supaya ilustrasi tidak mengecil dan ukurannya sama dengan langkah lain.
   skipBody: { marginTop: 24 },
-  skipText: { fontSize: 13, fontWeight: '600', color: colors.muted },
+  skipText: { fontSize: 13, letterSpacing: -0.08, fontFamily: inter.semibold, color: colors.muted },
 });

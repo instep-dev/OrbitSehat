@@ -1,4 +1,5 @@
-import { Image, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Animated, Image, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { hasParameter } from '../bands/capabilities';
 import type { BandType } from '../bands/types';
@@ -13,6 +14,7 @@ import { HISTORY_DAYS } from '../domain/dayKey';
 import { METRICS, longDate, pad, stepTotals, type MetricKey } from './metrics';
 import { MetricTile } from './MetricTile';
 import { brand, colors, sehatBackground, tones } from './theme';
+import { inter, ios } from './typography';
 import { TILE_ORDER, tileContent } from './tiles';
 
 export type LiveMeasurement = 'heart' | 'pressure' | 'hrv' | 'spo2' | 'stress' | null;
@@ -34,7 +36,13 @@ const HERO_ASPECT = 1200 / 896;
 const PAGE_PADDING = 16;
 const TILE_GAP = 12;
 
+/** Jarak sapaan dari atas hero; turun selama badge status tampil di atasnya. */
+const HERO_TEXT_TOP = 40;
+const HERO_TEXT_TOP_WITH_BADGE = 90;
+
 export interface DashboardProps {
+  /** true selama badge status (Menyinkronkan, Tersinkron, belum ada perangkat, dll.) tampil di atas halaman. */
+  badgeVisible: boolean;
   /** Data hari menurut selisih hari (0 = hari ini); hari-hari sebelumnya jadi pembanding HRV. */
   days: Record<number, DaySnapshot>;
   goals: Goals;
@@ -71,6 +79,14 @@ export function Dashboard(props: DashboardProps) {
   const tileSize = Math.floor((width - PAGE_PADDING * 2 - TILE_GAP) / 2);
   // Kartu Langkah dinaikkan setengah tingginya, sehingga batas bawah hero jatuh di tengah kartu.
   const activityCardHeight = (width - PAGE_PADDING * 2) / ACTIVITY_CARD_RATIO;
+  const heroTextTop = useRef(new Animated.Value(props.badgeVisible ? HERO_TEXT_TOP_WITH_BADGE : HERO_TEXT_TOP)).current;
+  useEffect(() => {
+    Animated.timing(heroTextTop, {
+      toValue: props.badgeVisible ? HERO_TEXT_TOP_WITH_BADGE : HERO_TEXT_TOP,
+      duration: 200,
+      useNativeDriver: false,
+    }).start();
+  }, [props.badgeVisible, heroTextTop]);
   const today = props.days[0] ?? null;
   const priorDays = Array.from({ length: HISTORY_DAYS - 1 }, (_, index) => props.days[index + 1]).filter(
     (day): day is DaySnapshot => !!day,
@@ -90,10 +106,10 @@ export function Dashboard(props: DashboardProps) {
           resizeMode="cover"
           accessibilityLabel="Ilustrasi berjalan di taman"
         />
-        <View style={styles.heroText}>
+        <Animated.View style={[styles.heroText, { paddingTop: heroTextTop }]}>
           <Text style={styles.greeting}>{greeting()}</Text>
           <Text style={styles.heroDate}>{longDate(now)}</Text>
-        </View>
+        </Animated.View>
       </View>
 
       <View style={styles.page}>
@@ -150,20 +166,19 @@ const styles = StyleSheet.create({
   screen: { backgroundColor: sehatBackground },
   content: { paddingBottom: 110 },
   hero: { overflow: 'hidden', backgroundColor: '#e6f0e8' },
-  // Ruang di atas untuk badge status yang melayang di puncak halaman.
-  heroText: { paddingHorizontal: PAGE_PADDING, paddingTop: 40 },
+  // paddingTop-nya animasi (HERO_TEXT_TOP / HERO_TEXT_TOP_WITH_BADGE), lihat komponen Dashboard.
+  heroText: { paddingHorizontal: PAGE_PADDING },
   // Bayangan putih supaya teks terbaca di atas gambar.
   greeting: {
-    fontSize: 26,
-    fontWeight: '800',
+    ...ios.title1,
     color: brand.navy,
     textShadowColor: '#ffffff',
     textShadowOffset: { width: 0, height: 0 },
     textShadowRadius: 8,
   },
   heroDate: {
-    fontSize: 14,
-    fontWeight: '600',
+    ...ios.subheadline,
+    fontFamily: inter.semibold,
     color: brand.navy,
     marginTop: 2,
     textShadowColor: '#ffffff',

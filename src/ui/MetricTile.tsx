@@ -5,13 +5,11 @@ import type { IconName } from './metrics';
 import { SCORE_COLORS } from './scores';
 import type { Tone } from './theme';
 import type { TileContent } from './tiles';
-
-const NUMBER_FONT = 'BarlowCondensed_700Bold';
-const UNIT_FONT = 'BarlowCondensed_600SemiBold';
+import { bigNumber, inter, ios } from './typography';
 
 /**
  * Kartu parameter bujursangkar (`size` x `size`): judul kiri atas, ikon kanan
- * atas (~20% sisi kartu), angka tinggi dan condense dengan satuan kecil (kurang
+ * atas sebagai latar pucat berukuran besar, angka besar bergaya iOS dengan satuan kecil (kurang
  * dari setengah tinggi angka), score berwarna, lalu keterangan kecil di bawah.
  */
 export function MetricTile(props: {
@@ -22,9 +20,11 @@ export function MetricTile(props: {
   size: number;
   onPress: () => void;
 }) {
-  const iconBox = Math.round(props.size * 0.2);
-  const numberSize = Math.round(props.size * 0.27);
-  const unitSize = Math.round(numberSize * 0.42);
+  // Ikon jadi latar: besar, pucat, dan terpotong tepi kartu di pojok kanan atas.
+  const bgIconSize = Math.round(props.size * 0.78);
+  // Font sistem lebih lebar daripada Barlow Condensed, jadi angkanya sedikit lebih kecil.
+  const numberSize = Math.round(props.size * 0.23);
+  const unitSize = Math.round(numberSize * 0.45);
   return (
     <Pressable
       onPress={props.onPress}
@@ -36,13 +36,17 @@ export function MetricTile(props: {
         pressed && styles.pressed,
       ]}
     >
+      {/* Lapisan klip terpisah dari kartu supaya bayangan kartu tidak ikut terpotong. */}
+      <View pointerEvents="none" style={styles.bgClip}>
+        <View style={[styles.bgIcon, { top: -Math.round(props.size * 0.1), right: -Math.round(props.size * 0.1) }]}>
+          <Icon name={props.icon} size={bgIconSize} color={props.tone.accent} />
+        </View>
+      </View>
+
       <View style={styles.top}>
         <Text style={[styles.title, { color: props.tone.ink }]} numberOfLines={2}>
           {props.title}
         </Text>
-        <View style={[styles.iconBox, { width: iconBox, height: iconBox, borderRadius: iconBox / 2 }]}>
-          <Icon name={props.icon} size={Math.round(iconBox * 0.58)} color={props.tone.accent} />
-        </View>
       </View>
 
       <View style={styles.middle}>
@@ -50,12 +54,12 @@ export function MetricTile(props: {
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.6}
-          style={{ fontFamily: NUMBER_FONT, fontSize: numberSize, lineHeight: Math.round(numberSize * 1.08), color: props.tone.ink }}
+          style={[bigNumber(numberSize), { color: props.tone.ink }]}
         >
           {props.content.parts.map((part, index) => (
             <Text
               key={index}
-              style={part.small ? { fontFamily: UNIT_FONT, fontSize: unitSize, color: props.tone.ink } : undefined}
+              style={part.small ? { fontFamily: inter.semibold, fontSize: unitSize, letterSpacing: 0, color: props.tone.ink } : undefined}
             >
               {part.text}
             </Text>
@@ -84,9 +88,10 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.75 },
   top: { flexDirection: 'row', alignItems: 'flex-start' },
-  title: { flex: 1, fontSize: 12, fontWeight: '700', lineHeight: 15, paddingRight: 6 },
-  iconBox: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#ffffffb3' },
+  title: { ...ios.caption1, fontFamily: inter.semibold, flex: 1, lineHeight: 15, paddingRight: 6 },
+  bgClip: { ...StyleSheet.absoluteFill, borderRadius: 20, overflow: 'hidden' },
+  bgIcon: { position: 'absolute', opacity: 0.2 },
   middle: {},
-  score: { fontSize: 13, fontWeight: '800', marginTop: 2 },
-  note: { fontSize: 10.5, lineHeight: 13, color: '#5b6b82' },
+  score: { ...ios.footnote, fontFamily: inter.bold, marginTop: 2 },
+  note: { ...ios.caption2, color: '#5b6b82' },
 });

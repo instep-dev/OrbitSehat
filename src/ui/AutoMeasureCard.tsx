@@ -3,6 +3,7 @@ import { StyleSheet, Switch, Text, View } from 'react-native';
 import type { AutoMeasureItem, AutoMeasureStates } from '../bands/veepoo/settings';
 import { Card, Note } from './components';
 import { brand, colors, tones } from './theme';
+import { inter } from './typography';
 
 const ITEMS: { key: AutoMeasureItem; title: string; description: string }[] = [
   { key: 'hrv', title: 'HRV otomatis', description: 'Variabilitas detak jantung diukur berkala saat perangkat dipakai.' },
@@ -69,6 +70,6 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
   },
   rowText: { flex: 1, paddingRight: 12 },
-  rowTitle: { fontSize: 15, fontWeight: '700', color: colors.ink },
-  rowNote: { fontSize: 12, color: colors.muted, marginTop: 2, lineHeight: 17 },
+  rowTitle: { fontSize: 15, letterSpacing: -0.24, fontFamily: inter.bold, color: colors.ink },
+  rowNote: { fontFamily: inter.regular, fontSize: 12, color: colors.muted, marginTop: 2, lineHeight: 17 },
 });

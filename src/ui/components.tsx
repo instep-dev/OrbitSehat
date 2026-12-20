@@ -5,6 +5,7 @@ import { Animated, Linking, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import type { IconName } from './metrics';
 import { brand, colors, type Tone } from './theme';
+import { inter } from './typography';
 
 export function Icon(props: { name: IconName; size: number; color: string }) {
   return <MaterialCommunityIcons name={props.name} size={props.size} color={props.color} />;
@@ -168,7 +169,7 @@ export function CompareBars(props: { bars: CompareBar[]; tone: Tone; floor?: num
     <View style={styles.compare}>
       {props.bars.map((bar) => (
         <View key={bar.label} style={styles.compareSlot}>
-          <Text style={[styles.compareValue, bar.highlight && { color: props.tone.ink, fontWeight: '800' }]}>
+          <Text style={[styles.compareValue, bar.highlight && { color: props.tone.ink, fontFamily: inter.bold }]}>
             {bar.value === null ? '–' : format(bar.value)}
           </Text>
           <View style={styles.compareTrack}>
@@ -181,7 +182,7 @@ export function CompareBars(props: { bars: CompareBar[]; tone: Tone; floor?: num
               }}
             />
           </View>
-          <Text style={[styles.compareLabel, bar.highlight && { color: props.tone.ink, fontWeight: '700' }]}>
+          <Text style={[styles.compareLabel, bar.highlight && { color: props.tone.ink, fontFamily: inter.bold }]}>
             {bar.label}
           </Text>
         </View>
@@ -388,7 +389,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   placeholderBody: { flex: 1, marginLeft: 8 },
-  placeholderText: { fontSize: 12, color: colors.faint, lineHeight: 17 },
+  placeholderText: { fontFamily: inter.regular, fontSize: 12, color: colors.faint, lineHeight: 17 },
   card: {
     borderRadius: 20,
     padding: 18,
@@ -401,22 +402,22 @@ const styles = StyleSheet.create({
   cardRow: { flexDirection: 'row', alignItems: 'center' },
   cardBody: { flex: 1 },
   cardHeader: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 },
-  cardTitle: { fontSize: 15, fontWeight: '700', marginRight: 8 },
+  cardTitle: { fontSize: 15, letterSpacing: -0.24, fontFamily: inter.bold, marginRight: 8 },
   badge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
-  badgeText: { fontSize: 11, fontWeight: '600' },
+  badgeText: { fontSize: 11, letterSpacing: 0.07, fontFamily: inter.semibold },
   iconWrap: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginLeft: 12 },
   bigRow: { flexDirection: 'row', alignItems: 'flex-end' },
-  bigValue: { fontSize: 38, fontWeight: '800', lineHeight: 44 },
-  bigUnit: { fontSize: 15, color: colors.muted, marginLeft: 6, marginBottom: 6 },
-  subtitle: { fontSize: 13, color: colors.muted, marginTop: 2, lineHeight: 18 },
+  bigValue: { fontSize: 38, letterSpacing: 0.37, fontFamily: inter.bold, lineHeight: 44 },
+  bigUnit: { fontFamily: inter.regular, fontSize: 15, letterSpacing: -0.24, color: colors.muted, marginLeft: 6, marginBottom: 6 },
+  subtitle: { fontFamily: inter.regular, fontSize: 13, letterSpacing: -0.08, color: colors.muted, marginTop: 2, lineHeight: 18 },
   stats: { flexDirection: 'row', marginTop: 14 },
   stat: { flex: 1 },
-  statValue: { fontSize: 16, fontWeight: '700', color: colors.ink },
-  statLabel: { fontSize: 12, color: colors.muted, marginTop: 1 },
+  statValue: { fontSize: 16, letterSpacing: -0.32, fontFamily: inter.bold, color: colors.ink },
+  statLabel: { fontFamily: inter.regular, fontSize: 12, color: colors.muted, marginTop: 1 },
   progressWrap: { marginTop: 14 },
   progressTrack: { height: 12, borderRadius: 6, overflow: 'hidden' },
   progressFill: { height: 12, borderRadius: 6 },
-  caption: { fontSize: 12, color: colors.muted, marginTop: 5 },
+  caption: { fontFamily: inter.regular, fontSize: 12, color: colors.muted, marginTop: 5 },
   chartWrap: { flexDirection: 'row', marginTop: 16 },
   chartScale: { height: CHART_HEIGHT, justifyContent: 'space-between', marginRight: 6, alignItems: 'flex-end' },
   chartArea: { flex: 1 },
@@ -424,20 +425,20 @@ const styles = StyleSheet.create({
   barSlot: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: CHART_HEIGHT },
   bar: { width: '70%', minWidth: 2, borderRadius: 2 },
   axis: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
-  axisLabel: { fontSize: 10, color: colors.faint },
+  axisLabel: { fontFamily: inter.regular, fontSize: 10, letterSpacing: 0.07, color: colors.faint },
   compare: { flexDirection: 'row', marginTop: 16 },
   compareSlot: { flex: 1, alignItems: 'center' },
-  compareValue: { fontSize: 10, color: colors.muted, marginBottom: 4 },
+  compareValue: { fontFamily: inter.regular, fontSize: 10, letterSpacing: 0.07, color: colors.muted, marginBottom: 4 },
   compareTrack: { height: CHART_HEIGHT, justifyContent: 'flex-end', alignItems: 'center', alignSelf: 'stretch' },
-  compareLabel: { fontSize: 10, color: colors.muted, marginTop: 6 },
+  compareLabel: { fontFamily: inter.regular, fontSize: 10, letterSpacing: 0.07, color: colors.muted, marginTop: 6 },
   timelineWrap: { marginTop: 16 },
   timeline: { flexDirection: 'row', height: 28, borderRadius: 8, overflow: 'hidden' },
   legend: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 10 },
   legendItem: { flexDirection: 'row', alignItems: 'center', marginRight: 14, marginBottom: 4 },
   legendDot: { width: 10, height: 10, borderRadius: 3, marginRight: 5 },
-  legendText: { fontSize: 11, color: colors.muted },
-  empty: { fontSize: 13, color: colors.muted, marginTop: 14 },
-  note: { fontSize: 12, color: colors.muted, marginTop: 10, lineHeight: 17 },
+  legendText: { fontFamily: inter.regular, fontSize: 11, letterSpacing: 0.07, color: colors.muted },
+  empty: { fontFamily: inter.regular, fontSize: 13, letterSpacing: -0.08, color: colors.muted, marginTop: 14 },
+  note: { fontFamily: inter.regular, fontSize: 12, color: colors.muted, marginTop: 10, lineHeight: 17 },
   button: {
     flexDirection: 'row',
     borderRadius: 14,
@@ -449,7 +450,7 @@ const styles = StyleSheet.create({
   },
   buttonCompact: { alignSelf: 'center', paddingVertical: 7, paddingHorizontal: 18, borderRadius: 12 },
   dim: { opacity: 0.5 },
-  buttonText: { fontSize: 15, fontWeight: '700' },
+  buttonText: { fontSize: 15, letterSpacing: -0.24, fontFamily: inter.bold },
   sliderTrack: {
     flexDirection: 'row',
     backgroundColor: '#e4e8ef',
@@ -467,11 +468,11 @@ const styles = StyleSheet.create({
     boxShadow: '0px 2px 6px rgba(16, 36, 62, 0.15)',
   },
   sliderItem: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 5 },
-  sliderText: { fontSize: 12, fontWeight: '600', color: colors.muted },
-  sliderTextActive: { color: brand.navy, fontWeight: '800' },
+  sliderText: { fontSize: 12, fontFamily: inter.semibold, color: colors.muted },
+  sliderTextActive: { color: brand.navy, fontFamily: inter.bold },
   footer: { marginTop: 18, paddingTop: 18, borderTopWidth: 1, borderTopColor: colors.border, alignItems: 'center' },
-  footerLead: { fontSize: 15, fontWeight: '700', color: colors.ink, textAlign: 'center' },
-  footerText: { fontSize: 13, color: colors.muted, textAlign: 'center', marginTop: 4, lineHeight: 19 },
+  footerLead: { fontSize: 15, letterSpacing: -0.24, fontFamily: inter.bold, color: colors.ink, textAlign: 'center' },
+  footerText: { fontFamily: inter.regular, fontSize: 13, letterSpacing: -0.08, color: colors.muted, textAlign: 'center', marginTop: 4, lineHeight: 19 },
   footerLink: { flexDirection: 'row', alignItems: 'center', marginTop: 10, paddingVertical: 6 },
-  footerLinkText: { fontSize: 14, fontWeight: '700', color: '#1c6dd0', marginRight: 6 },
+  footerLinkText: { fontSize: 14, letterSpacing: -0.16, fontFamily: inter.bold, color: '#1c6dd0', marginRight: 6 },
 });

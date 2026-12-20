@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon } from './components';
 import type { IconName } from './metrics';
 import { brand, colors } from './theme';
+import { inter } from './typography';
 
 export type TabKey = 'sehat' | 'jurnal' | 'epic' | 'setting';
 
@@ -89,6 +90,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   itemInnerActive: { backgroundColor: brand.mint },
-  label: { fontSize: 11, fontWeight: '600', marginTop: 2 },
-  labelActive: { fontWeight: '800' },
+  label: { fontSize: 11, letterSpacing: 0.07, fontFamily: inter.semibold, marginTop: 2 },
+  labelActive: { fontFamily: inter.bold },
 });

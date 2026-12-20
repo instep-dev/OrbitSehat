@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { colors } from './theme';
 import type { ToastLevel, ToastState } from './toastModel';
+import { inter } from './typography';
 
 const PALETTE: Record<ToastLevel, { background: string; text: string }> = {
   info: { background: '#dbe9ff', text: '#123f7a' },
@@ -36,5 +37,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
-  text: { fontSize: 13, lineHeight: 18 },
+  text: { fontFamily: inter.regular, fontSize: 13, letterSpacing: -0.08, lineHeight: 18 },
 });

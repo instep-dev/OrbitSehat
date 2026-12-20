@@ -61,6 +61,10 @@ module.exports = {
           fonts: [
             './node_modules/@expo-google-fonts/barlow-condensed/600SemiBold/BarlowCondensed_600SemiBold.ttf',
             './node_modules/@expo-google-fonts/barlow-condensed/700Bold/BarlowCondensed_700Bold.ttf',
+            // Inter untuk tipografi gaya iOS di halaman Sehat (src/ui/typography.ts); nama keluarga = nama berkas.
+            './node_modules/@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf',
+            './node_modules/@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf',
+            './node_modules/@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf',
           ],
         },
       ],

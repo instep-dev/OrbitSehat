@@ -22,6 +22,7 @@ import {
 } from './settingsModel';
 import { SCORE_COLORS } from './scores';
 import { brand, colors, tones } from './theme';
+import { inter } from './typography';
 
 type Editing = null | 'gender' | ProfileFieldKey | 'stepLevels' | 'sleep';
 
@@ -330,7 +331,7 @@ function DeviceCard(props: SettingScreenProps) {
 
 const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 110 },
-  cardTitle: { fontSize: 15, fontWeight: '800', color: brand.navy, marginBottom: 10 },
+  cardTitle: { fontSize: 15, letterSpacing: -0.24, fontFamily: inter.bold, color: brand.navy, marginBottom: 10 },
   deviceCard: {
     backgroundColor: colors.surface,
     borderRadius: 20,
@@ -352,11 +353,11 @@ const styles = StyleSheet.create({
   },
   illustrationOff: { backgroundColor: '#e4ebf5' },
   deviceInfo: { flex: 1 },
-  deviceName: { fontSize: 16, fontWeight: '800', color: colors.ink },
-  deviceAddress: { fontSize: 12, color: colors.muted, marginTop: 2 },
-  deviceStatus: { fontSize: 12, fontWeight: '600', color: colors.muted, marginTop: 4 },
+  deviceName: { fontSize: 16, letterSpacing: -0.32, fontFamily: inter.bold, color: colors.ink },
+  deviceAddress: { fontFamily: inter.regular, fontSize: 12, color: colors.muted, marginTop: 2 },
+  deviceStatus: { fontSize: 12, fontFamily: inter.semibold, color: colors.muted, marginTop: 4 },
   battery: { alignItems: 'center', marginLeft: 8 },
-  batteryText: { fontSize: 12, fontWeight: '800', color: brand.navy },
+  batteryText: { fontSize: 12, fontFamily: inter.bold, color: brand.navy },
   deviceActions: { marginTop: 14 },
   actionGap: { height: 8 },
 });

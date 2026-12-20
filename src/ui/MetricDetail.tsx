@@ -18,6 +18,8 @@ import {
   Subtitle,
   type CompareBar,
 } from './components';
+import { MetricInfoNote } from './MetricInfoNote';
+import { metricInfo } from './metricInfo';
 import { timeOf, type LiveMeasurement, type PressureEstimate } from './Dashboard';
 import {
   METRICS,
@@ -39,6 +41,7 @@ import {
   type MetricKey,
 } from './metrics';
 import { colors } from './theme';
+import { inter } from './typography';
 
 export const WEEK_DAYS = 7;
 
@@ -81,6 +84,7 @@ export function MetricDetail(props: MetricDetailProps) {
   const [range, setRange] = useState<RangeKey>(props.dayOffset === 1 ? 'yesterday' : 'today');
   const metric = METRICS[props.metric];
   const { tone } = metric;
+  const info = metricInfo(props.metric);
   const snapshot = props.days[props.dayOffset] ?? null;
   const busy = props.syncing || props.live !== null;
   const hasHistory = metric.dailyLabel !== null;
@@ -158,9 +162,6 @@ export function MetricDetail(props: MetricDetailProps) {
         </Card>
       )}
 
-      {props.metric === 'stress' ? (
-        <Note>Skor stres adalah perkiraan perangkat dari pola detak jantung. Gunakan sebagai referensi non-klinis, bukan penilaian klinis.</Note>
-      ) : null}
       {props.metric === 'pressure' ? (
         <Note>
           Angka ini perkiraan sensor optik tanpa manset. Gunakan hanya sebagai referensi non-diagnosis, bukan untuk diagnosis
@@ -169,9 +170,9 @@ export function MetricDetail(props: MetricDetailProps) {
         </Note>
       ) : null}
 
-      {/* Placeholder - tempat info tambahan/lain dari EpicSehat per parameter, belum ada isinya. */}
+      {/* Info tambahan per parameter (tab Jurnal); parameter tanpa info memakai placeholder dari EpicSehat. */}
       {!props.onBack ? (
-        <PlaceholderNote text="Info tambahan dari EpicSehat akan tampil di sini." />
+        info ? <MetricInfoNote blocks={info} /> : <PlaceholderNote text="Info tambahan dari EpicSehat akan tampil di sini." />
       ) : null}
     </ScrollView>
   );
@@ -370,9 +371,9 @@ function Comparison(props: MetricDetailProps) {
 const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 110 },
   header: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
-  title: { flex: 1, fontSize: 20, fontWeight: '800', color: colors.ink, marginLeft: 12 },
+  title: { flex: 1, fontSize: 20, letterSpacing: 0.38, fontFamily: inter.bold, color: colors.ink, marginLeft: 12 },
   loading: { flexDirection: 'row', alignItems: 'center', paddingVertical: 18 },
-  loadingText: { marginLeft: 10, color: colors.muted, fontSize: 13 },
+  loadingText: { marginLeft: 10, color: colors.muted, fontFamily: inter.regular, fontSize: 13, letterSpacing: -0.08 },
   readingRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -381,6 +382,6 @@ const styles = StyleSheet.create({
     borderTopColor: '#ffffff99',
     marginTop: 8,
   },
-  readingTime: { color: colors.muted, fontSize: 14 },
-  readingValue: { color: colors.ink, fontSize: 14, fontWeight: '700' },
+  readingTime: { color: colors.muted, fontFamily: inter.regular, fontSize: 14, letterSpacing: -0.16 },
+  readingValue: { color: colors.ink, fontSize: 14, letterSpacing: -0.16, fontFamily: inter.bold },
 });

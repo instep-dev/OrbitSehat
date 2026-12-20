@@ -50,6 +50,7 @@ import { PairScreen } from './src/ui/PairScreen';
 import { TabBar, type TabKey } from './src/ui/TabBar';
 import { brand, colors, sehatBackground } from './src/ui/theme';
 import { ToastHost } from './src/ui/Toast';
+import { inter } from './src/ui/typography';
 
 const TOP_INSET = Platform.OS === 'android' ? (NativeStatusBar.currentHeight ?? 0) : 44;
 
@@ -282,6 +283,15 @@ export default function App() {
 
   const refreshToday = () => (connected ? dayData.loadDays([0], true, false) : connection.reconnectNow());
 
+  // Satu model untuk badge status dan untuk Dashboard (sapaan turun selama badge tampil).
+  const badgeModel = statusBadgeModel({
+    sync: syncBadge,
+    phase: connection.phase,
+    deviceName: connection.deviceName,
+    hasStoredDevice: !!connection.storedDevice,
+    lastSyncedMs: dayData.lastSyncedAt?.getTime() ?? null,
+  });
+
   const renderTab = () => {
     if (activeTab === 'jurnal') {
       return (
@@ -349,6 +359,7 @@ export default function App() {
     }
     return (
       <Dashboard
+        badgeVisible={badgeModel !== null}
         days={dayData.days}
         goals={settings.goals}
         gender={settings.profile.gender}
@@ -473,13 +484,7 @@ export default function App() {
           {renderTab()}
           {activeTab === 'sehat' ? (
             <StatusBadge
-              model={statusBadgeModel({
-                sync: syncBadge,
-                phase: connection.phase,
-                deviceName: connection.deviceName,
-                hasStoredDevice: !!connection.storedDevice,
-                lastSyncedMs: dayData.lastSyncedAt?.getTime() ?? null,
-              })}
+              model={badgeModel}
               onAction={(type) => (type === 'pair' ? openPair() : void connection.reconnectNow())}
             />
           ) : null}
@@ -513,9 +518,9 @@ const styles = StyleSheet.create({
   },
   tabScreen: { flex: 1 },
   tabContent: { flex: 1 },
-  hint: { fontSize: 12, color: colors.muted, marginTop: 12, lineHeight: 17 },
+  hint: { fontFamily: inter.regular, fontSize: 12, color: colors.muted, marginTop: 12, lineHeight: 17 },
   diagnostics: { padding: 16, paddingBottom: 40 },
   diagnosticsHeader: { flexDirection: 'row', alignItems: 'center' },
-  diagnosticsTitle: { fontSize: 20, fontWeight: '800', color: colors.ink, marginLeft: 12 },
+  diagnosticsTitle: { fontSize: 20, letterSpacing: 0.38, fontFamily: inter.bold, color: colors.ink, marginLeft: 12 },
   logLine: { fontFamily: 'monospace', fontSize: 10, color: colors.muted, marginTop: 2 },
 });

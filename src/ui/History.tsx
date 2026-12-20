@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MetricDetail, type MetricDetailProps } from './MetricDetail';
 import { METRICS, type MetricKey } from './metrics';
 import { colors, type Tone } from './theme';
+import { inter } from './typography';
 
 // Tekanan darah SENGAJA tidak masuk Jurnal: nilainya perkiraan non-diagnosis (referensi), jangan sampai dipakai
 // untuk keperluan medis. Fungsinya tetap ada di kartu Sehat (keputusan 2026-12-18).
@@ -82,5 +83,5 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 2,
   },
-  buttonText: { fontSize: 13, fontWeight: '700' },
+  buttonText: { fontSize: 13, letterSpacing: -0.08, fontFamily: inter.bold },
 });
