@@ -4,6 +4,7 @@ import { ApiError, getStatus, grantConsent, login, uploadDay, type Session, type
 import { clearSession, loadSession, saveSession } from '../api/sessionStore';
 import type { DaySnapshot } from '../domain/DaySnapshot';
 import { buildSyncPayload, type SyncPayload } from '../sync/payload';
+import { listenForPush, registerPushDevice, unregisterPushDevice } from '../push/pushRegistration';
 import { DayUploader } from '../sync/uploader';
 import type { PressureEstimate } from '../ui/Dashboard';
 
@@ -55,6 +56,8 @@ export function useEpicSehatAccount(options: { getUploadSource: () => UploadSour
 
   /** Lupakan akun di ponsel ini; data yang sudah terkirim tetap ada di EpicSehat. */
   const signOut = async (note: string | null) => {
+    // Cabut perangkat push dulu (butuh token sesi); tidak ditunggu, supaya keluar tidak tertahan jaringan.
+    if (sessionRef.current) void unregisterPushDevice(sessionRef.current.accessToken);
     applySession(null);
     applyStatus(null);
     uploader.current.reset();
@@ -163,6 +166,20 @@ export function useEpicSehatAccount(options: { getUploadSource: () => UploadSour
       setAccountBusy(false);
     }
   };
+
+  // Perangkat didaftarkan ke EpicSehat (push) tiap pasien masuk atau aplikasi dibuka dengan sesi tersimpan.
+  const signedIn = session !== null;
+  useEffect(() => {
+    if (!signedIn) return;
+    const current = sessionRef.current;
+    if (current) {
+      registerPushDevice(current.accessToken).catch((error) => {
+        // Push hanya pelengkap; kegagalan tidak boleh mengganggu sinkron data.
+        console.log('[push] gagal mendaftar:', error instanceof Error ? error.message : String(error));
+      });
+    }
+    return listenForPush(async () => sessionRef.current?.accessToken ?? null);
+  }, [signedIn]);
 
   // Saat aplikasi dibuka: pulihkan sesi yang tersimpan, lalu baca statusnya.
   useEffect(() => {

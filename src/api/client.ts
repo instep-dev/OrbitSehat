@@ -61,7 +61,7 @@ type Fetch = typeof fetch;
 
 async function request<T>(
   path: string,
-  options: { method: 'GET' | 'POST'; token?: string; body?: unknown },
+  options: { method: 'GET' | 'POST' | 'DELETE'; token?: string; body?: unknown; headers?: Record<string, string> },
   fetchImpl: Fetch,
 ): Promise<T> {
   const controller = new AbortController();
@@ -72,6 +72,7 @@ async function request<T>(
       method: options.method,
       headers: {
         'Content-Type': 'application/json',
+        ...options.headers,
         ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
       },
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
@@ -118,4 +119,30 @@ export async function grantConsent(token: string, fetchImpl: Fetch = fetch): Pro
 
 export function uploadDay(token: string, payload: SyncPayload, fetchImpl: Fetch = fetch): Promise<SyncResult> {
   return request<SyncResult>('api/v1/wearable/orbitsehat/sync', { method: 'POST', token, body: payload }, fetchImpl);
+}
+
+/** Header yang menandai aplikasi mana yang memanggil api/v1/app/* (harus terdaftar di KNOWN_MOBILE_APPS EpicSehat). */
+const APP_ID_HEADER = 'X-App-Id';
+
+/**
+ * Daftarkan (atau segarkan) token FCM perangkat ini. Idempoten: aman dipanggil
+ * tiap aplikasi dibuka dan tiap token berganti. Mengembalikan id perangkat untuk logout.
+ */
+export async function registerAppDevice(
+  token: string,
+  appId: string,
+  device: { pushToken: string; platform: 'ANDROID' | 'IOS'; appVersion?: string },
+  fetchImpl: Fetch = fetch,
+): Promise<string> {
+  const data = await request<{ id: string }>(
+    'api/v1/app/devices',
+    { method: 'POST', token, body: device, headers: { [APP_ID_HEADER]: appId } },
+    fetchImpl,
+  );
+  return data.id;
+}
+
+/** Logout: perangkat ini berhenti menerima push. */
+export async function revokeAppDevice(token: string, appId: string, deviceId: string, fetchImpl: Fetch = fetch): Promise<void> {
+  await request(`api/v1/app/devices/${encodeURIComponent(deviceId)}`, { method: 'DELETE', token, headers: { [APP_ID_HEADER]: appId } }, fetchImpl);
 }

@@ -18,6 +18,10 @@ module.exports = {
     ios: {
       supportsTablet: false,
       bundleIdentifier: IS_DEV ? 'com.orbitsehat.app.dev' : 'com.orbitsehat.app',
+      // Konfigurasi Firebase per varian (project staging untuk .dev, production untuk lainnya).
+      googleServicesFile: IS_DEV ? './GoogleService-Info.dev.plist' : './GoogleService-Info.plist',
+      // Push notification (FCM lewat APNs). Kunci APNs (.p8) diunggah di Firebase Console > Cloud Messaging.
+      entitlements: { 'aps-environment': IS_DEV ? 'development' : 'production' },
       config: {
         // Hanya HTTPS dan penyimpanan aman bawaan sistem: dikecualikan dari aturan ekspor enkripsi Apple.
         usesNonExemptEncryption: false,
@@ -25,6 +29,8 @@ module.exports = {
     },
     android: {
       package: IS_DEV ? 'com.orbitsehat.app.dev' : 'com.orbitsehat.app',
+      // Konfigurasi Firebase per varian (project staging untuk .dev, production untuk lainnya).
+      googleServicesFile: IS_DEV ? './google-services.dev.json' : './google-services.json',
       permissions: [
         'android.permission.BLUETOOTH',
         'android.permission.BLUETOOTH_ADMIN',
@@ -53,6 +59,9 @@ module.exports = {
         },
       ],
       'expo-dev-client',
+      // Push notification EpicSehat (FCM). Membaca googleServicesFile di atas dan memasang plugin Gradle/Podfile-nya.
+      '@react-native-firebase/app',
+      '@react-native-firebase/messaging',
       [
         'expo-font',
         {
@@ -84,6 +93,8 @@ module.exports = {
       [
         'expo-build-properties',
         {
+          // Firebase di iOS wajib framework statis.
+          ios: { useFrameworks: 'static' },
           android: {
             extraProguardRules:
               '-keep class * extends androidx.room.RoomDatabase\n-keep class androidx.work.impl.WorkDatabase_Impl { *; }\n-keepclassmembers class * extends androidx.room.RoomDatabase {\n    public <init>();\n}\n-keep class androidx.work.impl.** { *; }\n-dontwarn androidx.work.**',
