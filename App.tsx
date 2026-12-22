@@ -19,6 +19,7 @@ import type { BandSession } from './src/bands/types';
 import { useDayData } from './src/hooks/useDayData';
 import { measurableMetricsFor, useDeviceConnection } from './src/hooks/useDeviceConnection';
 import { useEpicSehatAccount } from './src/hooks/useEpicSehatAccount';
+import { useLeaderboardSummary } from './src/hooks/useLeaderboardSummary';
 import { useNotifications } from './src/hooks/useNotifications';
 import { usePermissionStatuses } from './src/hooks/usePermissionStatuses';
 import { useRemoteConfig } from './src/hooks/useRemoteConfig';
@@ -38,6 +39,7 @@ import { EpicScreen } from './src/ui/EpicScreen';
 import { AboutScreen } from './src/ui/AboutScreen';
 import { HealthMonitorScreen } from './src/ui/HealthMonitorScreen';
 import { NotificationScreen } from './src/ui/NotificationScreen';
+import { LeaderboardScreen } from './src/ui/wellness/LeaderboardScreen';
 import { onOpenMessagesRequest } from './src/push/openSignal';
 import { SettingScreen } from './src/ui/SettingScreen';
 import { StatusBadge } from './src/ui/StatusBadge';
@@ -81,6 +83,10 @@ export default function App() {
     }),
   });
   const notifications = useNotifications(account.session?.accessToken ?? null);
+  const leaderboard = useLeaderboardSummary(
+    account.session?.accessToken ?? null,
+    screen?.name === 'tabs' && activeTab === 'sehat',
+  );
   const dayData = useDayData({ clientRef, liveRef, toast, pushUpload: account.pushToEpicSehat });
   const connection = useDeviceConnection({
     clientRef,
@@ -396,7 +402,12 @@ export default function App() {
         liveValue={connection.liveValue}
         unreadMessages={account.session ? notifications.unreadCount : 0}
         onOpenMessages={() => setScreen({ name: 'messages' })}
-        onRefresh={() => void refreshToday()}
+        leaderboard={leaderboard}
+        onOpenLeaderboard={() => setScreen({ name: 'leaderboard' })}
+        onRefresh={() => {
+          void refreshToday();
+          void leaderboard.reload();
+        }}
         onOpenMetric={(metric) => {
           // dayOffset dipakai bersama tab Riwayat; tanpa tombol periode di halaman detail, pastikan yang tampil hari ini.
           dayData.setDayOffset(0);
@@ -425,6 +436,9 @@ export default function App() {
     }
     if (screen.name === 'healthMonitor') {
       return <HealthMonitorScreen autoMeasure={autoMeasureProps} connected={connected} onBack={goHome} />;
+    }
+    if (screen.name === 'leaderboard') {
+      return <LeaderboardScreen token={account.session?.accessToken ?? ''} onBack={goHome} />;
     }
     if (screen.name === 'messages') {
       return (

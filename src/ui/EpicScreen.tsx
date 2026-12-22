@@ -1,18 +1,21 @@
-import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, BackHandler, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AccountCard, autoSyncNote, type AccountCardProps } from './Account';
+import { CheckinPage, isCheckinPage } from './checkin/CheckinPage';
 import { Button, Footer, PlaceholderNote } from './components';
 import { EpicPlaceholderPage } from './EpicPlaceholderPage';
+import { isMedicalPage, MedicalPage } from './medical/MedicalPage';
 import type { IconName } from './metrics';
 import { badgeText } from './notificationModel';
+import { isWellnessPage, WellnessPage } from './wellness/WellnessPage';
 import { MenuRow, SettingCard } from './settingParts';
 import { colors } from './theme';
 
 /**
  * Tab Epic. Belum masuk: tombol masuk dan ajakan "ingin dipantau". Sudah masuk:
  * kartu akun (status persetujuan/sinkronisasi), Pantauan EpicSehat, Wellness & Health
- * Program, fungsi lain, dan Sign Out. Semua menu masih placeholder sampai API EpicSehat ada.
+ * Program, fungsi lain, dan Sign Out. Raport, Interaksi Medis, Check-in, dan Wellness sudah terhubung ke EpicSehat; sisanya masih placeholder.
  */
 type MenuItem = { title: string; icon: IconName };
 
@@ -72,6 +75,15 @@ export function EpicScreen(
   },
 ) {
   const [page, setPage] = useState<MenuItem | null>(null);
+  // Tombol kembali Android menutup submenu dulu, baru berpindah tab.
+  useEffect(() => {
+    if (!page) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setPage(null);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [page]);
   const confirmSignOut = () =>
     Alert.alert(
       'Sign Out dari EpicSehat?',
@@ -83,6 +95,18 @@ export function EpicScreen(
     );
 
   const syncNote = autoSyncNote(props.status);
+
+  if (props.session && page && isCheckinPage(page.title)) {
+    return <CheckinPage title={page.title} token={props.session.accessToken} onBack={() => setPage(null)} />;
+  }
+
+  if (props.session && page && isWellnessPage(page.title)) {
+    return <WellnessPage title={page.title} token={props.session.accessToken} onBack={() => setPage(null)} />;
+  }
+
+  if (props.session && page && isMedicalPage(page.title)) {
+    return <MedicalPage title={page.title} token={props.session.accessToken} onBack={() => setPage(null)} />;
+  }
 
   if (props.session && page) {
     return <EpicPlaceholderPage title={page.title} icon={page.icon} onBack={() => setPage(null)} />;

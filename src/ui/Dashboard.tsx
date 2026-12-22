@@ -10,6 +10,8 @@ import { activityLevel } from './activityLevel';
 import { ACTIVITY_CARD_RATIO, ActivityReportCard } from './ActivityReportCard';
 import { Card, Icon, PlaceholderNote, Subtitle } from './components';
 import { badgeText } from './notificationModel';
+import type { LeaderboardSummaryState } from '../hooks/useLeaderboardSummary';
+import { LeaderboardCard } from './wellness/LeaderboardCard';
 import { heroKeyFor } from './hero';
 import { HISTORY_DAYS } from '../domain/dayKey';
 import { METRICS, longDate, pad, stepTotals, type MetricKey } from './metrics';
@@ -52,6 +54,8 @@ export interface DashboardProps {
   syncing: boolean;
   /** Sudah masuk ke EpicSehat; menentukan Leaderboard (ya) atau Achievement (belum). */
   signedIn: boolean;
+  leaderboard: LeaderboardSummaryState;
+  onOpenLeaderboard: () => void;
   pressures: PressureEstimate[];
   /** Jenis perangkat terpasang; menentukan kartu parameter opsional (tekanan darah, suhu) yang tampil. */
   bandType: BandType | null;
@@ -74,7 +78,7 @@ function greeting(): string {
   return 'Selamat malam';
 }
 
-/** Halaman Sehat: hero, raport aktivitas, leaderboard (placeholder), dan kartu parameter 2 kolom. */
+/** Halaman Sehat: hero, raport aktivitas, leaderboard, dan kartu parameter 2 kolom. */
 export function Dashboard(props: DashboardProps) {
   const now = new Date();
   const { width } = useWindowDimensions();
@@ -143,9 +147,7 @@ export function Dashboard(props: DashboardProps) {
         />
 
         {props.signedIn ? (
-          <Card tone={tones.neutral} title="Leaderboard" icon="trophy-outline" flat>
-            <Subtitle>Segera hadir: bandingkan langkah Anda dengan pengguna lain.</Subtitle>
-          </Card>
+          <LeaderboardCard {...props.leaderboard} onPress={props.onOpenLeaderboard} />
         ) : (
           <Card tone={tones.gold} title="Achievement" icon="medal-outline">
             <Subtitle>Segera hadir: kumpulkan pencapaian dari aktivitas harian Anda.</Subtitle>

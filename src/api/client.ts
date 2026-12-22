@@ -59,13 +59,13 @@ export interface SyncResult {
 
 type Fetch = typeof fetch;
 
-async function request<T>(
+export async function request<T>(
   path: string,
-  options: { method: 'GET' | 'POST' | 'DELETE'; token?: string; body?: unknown; headers?: Record<string, string> },
+  options: { method: 'GET' | 'POST' | 'PATCH' | 'DELETE'; token?: string; body?: unknown; headers?: Record<string, string>; timeoutMs?: number },
   fetchImpl: Fetch,
 ): Promise<T> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? TIMEOUT_MS);
   let response: Response;
   try {
     response = await fetchImpl(`${API_BASE_URL}/${path}`, {

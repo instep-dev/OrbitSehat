@@ -11,6 +11,7 @@ export type Screen =
   | { name: 'healthMonitor' }
   | { name: 'about' }
   | { name: 'messages' }
+  | { name: 'leaderboard' }
   | { name: 'detail'; metric: MetricKey }
   | { name: 'diagnostics' }
   | { name: 'login' }

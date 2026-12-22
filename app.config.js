@@ -11,7 +11,9 @@ module.exports = {
     // Dinaikkan dari 1.0.0 karena runtimeVersion memakai policy 'appVersion': build ini menambah
     // modul native (splash, web-browser, application, font, izin notifikasi), jadi update OTA
     // yang memakainya tidak boleh sampai ke APK 1.0.0 lama yang belum punya modul itu.
-    version: '1.1.0',
+    // 1.2.0: menambah expo-image-picker, expo-image-manipulator (foto check-in), expo-audio, dan
+    // expo-file-system (pesan suara keluhan).
+    version: '1.2.0',
     orientation: 'portrait',
     icon: './assets/icon.png',
     userInterfaceStyle: 'light',
@@ -85,6 +87,23 @@ module.exports = {
           imageWidth: 240,
           resizeMode: 'contain',
           backgroundColor: '#91FAD3',
+        },
+      ],
+      [
+        'expo-image-picker',
+        {
+          cameraPermission: 'Orbita memakai kamera untuk memotret makanan dan aktivitas yang Anda laporkan.',
+          photosPermission: 'Orbita membuka foto yang Anda pilih untuk dilaporkan ke klinik.',
+          microphonePermission: 'Orbita memakai mikrofon untuk merekam pesan suara keluhan Anda.',
+        },
+      ],
+      [
+        'expo-audio',
+        {
+          microphonePermission: 'Orbita memakai mikrofon untuk merekam pesan suara keluhan Anda.',
+          // Hanya merekam saat layar terbuka: tanpa layanan latar belakang.
+          enableBackgroundPlayback: false,
+          enableBackgroundRecording: false,
         },
       ],
       'expo-web-browser',
