@@ -7,6 +7,9 @@ import { registerRootComponent } from 'expo';
 import './src/background/task';
 
 import App from './App';
+import { registerPushOpenHandlers } from './src/push/pushOpen';
+
+registerPushOpenHandlers();
 
 // registerRootComponent calls AppRegistry.registerComponent('main', () => App);
 // It also ensures that whether you load the app in Expo Go or in a native build,

@@ -19,6 +19,7 @@ import type { BandSession } from './src/bands/types';
 import { useDayData } from './src/hooks/useDayData';
 import { measurableMetricsFor, useDeviceConnection } from './src/hooks/useDeviceConnection';
 import { useEpicSehatAccount } from './src/hooks/useEpicSehatAccount';
+import { useNotifications } from './src/hooks/useNotifications';
 import { usePermissionStatuses } from './src/hooks/usePermissionStatuses';
 import { useRemoteConfig } from './src/hooks/useRemoteConfig';
 import { useSettings } from './src/hooks/useSettings';
@@ -36,6 +37,8 @@ import { BatteryOptimizationNotice, ConsentScreen, LoginScreen } from './src/ui/
 import { EpicScreen } from './src/ui/EpicScreen';
 import { AboutScreen } from './src/ui/AboutScreen';
 import { HealthMonitorScreen } from './src/ui/HealthMonitorScreen';
+import { NotificationScreen } from './src/ui/NotificationScreen';
+import { onOpenMessagesRequest } from './src/push/openSignal';
 import { SettingScreen } from './src/ui/SettingScreen';
 import { StatusBadge } from './src/ui/StatusBadge';
 import { statusBadgeModel } from './src/ui/syncBadge';
@@ -77,6 +80,7 @@ export default function App() {
       pressures: dayData.getPressures(),
     }),
   });
+  const notifications = useNotifications(account.session?.accessToken ?? null);
   const dayData = useDayData({ clientRef, liveRef, toast, pushUpload: account.pushToEpicSehat });
   const connection = useDeviceConnection({
     clientRef,
@@ -136,6 +140,24 @@ export default function App() {
     setScreen({ name: 'tabs' });
     dayData.setDayOffset(0);
   };
+
+  // Notifikasi diketuk: buka "Pesan dari klinik" setelah sesi dan layar awal siap.
+  // Angkanya naik tiap ketukan dan dipakai sebagai key, supaya layar yang sudah terbuka dimuat ulang.
+  const [openRequest, setOpenRequest] = useState(0);
+  const handledRequestRef = useRef(0);
+  useEffect(() => onOpenMessagesRequest(() => setOpenRequest((n) => n + 1)), []);
+  useEffect(() => {
+    if (openRequest === handledRequestRef.current) return;
+    if (!account.sessionReady || !screen) return;
+    handledRequestRef.current = openRequest;
+    // Onboarding tidak dilompati, dan tanpa sesi tidak ada pesan untuk ditampilkan.
+    if (screen.name === 'onboarding' || !account.session) return;
+    if (screen.name === 'pair') connection.stopScanning();
+    goHome();
+    setScreen({ name: 'messages' });
+    // goHome/connection dibaca dari render yang sama dengan screen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openRequest, screen, account.sessionReady, account.session]);
 
   // Tombol kembali Android: lihat backAction() di src/ui/navigation.ts.
   useEffect(() => {
@@ -326,6 +348,8 @@ export default function App() {
           onRetry={() => void account.refreshStatus()}
           onUpload={() => void dayData.loadDays([0], true, false)}
           onSignOut={() => void account.signOut(null)}
+          unreadMessages={notifications.unreadCount}
+          onOpenMessages={() => setScreen({ name: 'messages' })}
         />
       );
     }
@@ -370,6 +394,8 @@ export default function App() {
         live={connection.live}
         liveBpm={connection.liveBpm}
         liveValue={connection.liveValue}
+        unreadMessages={account.session ? notifications.unreadCount : 0}
+        onOpenMessages={() => setScreen({ name: 'messages' })}
         onRefresh={() => void refreshToday()}
         onOpenMetric={(metric) => {
           // dayOffset dipakai bersama tab Riwayat; tanpa tombol periode di halaman detail, pastikan yang tampil hari ini.
@@ -399,6 +425,24 @@ export default function App() {
     }
     if (screen.name === 'healthMonitor') {
       return <HealthMonitorScreen autoMeasure={autoMeasureProps} connected={connected} onBack={goHome} />;
+    }
+    if (screen.name === 'messages') {
+      return (
+        <NotificationScreen
+          key={openRequest}
+          items={notifications.items}
+          unreadCount={notifications.unreadCount}
+          hasMore={notifications.hasMore}
+          loading={notifications.loading}
+          loadingMore={notifications.loadingMore}
+          error={notifications.error}
+          loadMoreError={notifications.loadMoreError}
+          onRefresh={notifications.refresh}
+          onLoadMore={() => void notifications.loadMore()}
+          onMarkRead={(ids) => void notifications.markRead(ids)}
+          onBack={goHome}
+        />
+      );
     }
     if (screen.name === 'about') {
       return (

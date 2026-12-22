@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Animated, Image, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { hasParameter } from '../bands/capabilities';
 import type { BandType } from '../bands/types';
@@ -8,7 +8,8 @@ import type { Gender } from '../domain/profileRules';
 import type { Goals } from '../storage/goals';
 import { activityLevel } from './activityLevel';
 import { ACTIVITY_CARD_RATIO, ActivityReportCard } from './ActivityReportCard';
-import { Card, PlaceholderNote, Subtitle } from './components';
+import { Card, Icon, PlaceholderNote, Subtitle } from './components';
+import { badgeText } from './notificationModel';
 import { heroKeyFor } from './hero';
 import { HISTORY_DAYS } from '../domain/dayKey';
 import { METRICS, longDate, pad, stepTotals, type MetricKey } from './metrics';
@@ -58,6 +59,9 @@ export interface DashboardProps {
   liveBpm: number | null;
   /** Hasil pengukuran manual HRV/SpO2/stres yang sedang berjalan (lihat Fit Band Type-A) - null berarti belum ada hasil. */
   liveValue: number | null;
+  /** Pesan dari klinik yang belum dibaca; > 0 menampilkan lonceng di kanan atas hero. */
+  unreadMessages: number;
+  onOpenMessages: () => void;
   onRefresh: () => void;
   onOpenMetric: (metric: MetricKey) => void;
 }
@@ -107,8 +111,26 @@ export function Dashboard(props: DashboardProps) {
           accessibilityLabel="Ilustrasi berjalan di taman"
         />
         <Animated.View style={[styles.heroText, { paddingTop: heroTextTop }]}>
-          <Text style={styles.greeting}>{greeting()}</Text>
-          <Text style={styles.heroDate}>{longDate(now)}</Text>
+          <View style={styles.heroTextRow}>
+            <View style={styles.heroTextColumn}>
+              <Text style={styles.greeting}>{greeting()}</Text>
+              <Text style={styles.heroDate}>{longDate(now)}</Text>
+            </View>
+            {props.unreadMessages > 0 ? (
+              <Pressable
+                onPress={props.onOpenMessages}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={`Pesan dari klinik, ${props.unreadMessages} belum dibaca`}
+                style={({ pressed }) => [styles.bell, pressed && { opacity: 0.7 }]}
+              >
+                <Icon name="bell-ring-outline" size={24} color={brand.navy} />
+                <View style={styles.bellBadge}>
+                  <Text style={styles.bellBadgeText}>{badgeText(props.unreadMessages)}</Text>
+                </View>
+              </Pressable>
+            ) : null}
+          </View>
         </Animated.View>
       </View>
 
@@ -168,6 +190,33 @@ const styles = StyleSheet.create({
   hero: { overflow: 'hidden', backgroundColor: '#e6f0e8' },
   // paddingTop-nya animasi (HERO_TEXT_TOP / HERO_TEXT_TOP_WITH_BADGE), lihat komponen Dashboard.
   heroText: { paddingHorizontal: PAGE_PADDING },
+  heroTextRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
+  heroTextColumn: { flex: 1 },
+  // Lonceng pesan belum dibaca: lingkaran putih agar terbaca di atas gambar, sejajar dengan sapaan.
+  bell: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+    boxShadow: '0px 4px 12px rgba(16, 36, 62, 0.15)',
+  },
+  bellBadge: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.danger,
+    borderWidth: 1.5,
+    borderColor: '#ffffff',
+  },
+  bellBadgeText: { fontFamily: inter.bold, fontSize: 10, lineHeight: 12, color: '#ffffff' },
   // Bayangan putih supaya teks terbaca di atas gambar.
   greeting: {
     ...ios.title1,

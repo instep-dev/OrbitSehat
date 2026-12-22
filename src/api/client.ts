@@ -146,3 +146,66 @@ export async function registerAppDevice(
 export async function revokeAppDevice(token: string, appId: string, deviceId: string, fetchImpl: Fetch = fetch): Promise<void> {
   await request(`api/v1/app/devices/${encodeURIComponent(deviceId)}`, { method: 'DELETE', token, headers: { [APP_ID_HEADER]: appId } }, fetchImpl);
 }
+
+/** Satu pesan di feed "Pesan dari klinik" (GET api/v1/app/notifications). */
+export interface AppNotification {
+  id: string;
+  /** Kursor halaman; string karena bilangan bulat 64-bit. Makin besar makin baru. */
+  sequence: string;
+  /** CHECKIN_REMINDER | RECOMMENDATION | CLINIC_MESSAGE | CAMPAIGN | OTHER (string bebas agar jenis baru tidak merusak aplikasi). */
+  type: string;
+  refId: string | null;
+  text: string | null;
+  createdAt: string;
+  readAt: string | null;
+}
+
+export interface NotificationPage {
+  /** Terbaru dulu. */
+  items: AppNotification[];
+  hasMore: boolean;
+  /** Kirim sebagai `before` untuk halaman yang lebih lama. */
+  nextBefore: string | null;
+  unreadCount: number;
+}
+
+export function getNotifications(
+  token: string,
+  appId: string,
+  options: { before?: string; limit?: number } = {},
+  fetchImpl: Fetch = fetch,
+): Promise<NotificationPage> {
+  const query = new URLSearchParams();
+  if (options.before) query.set('before', options.before);
+  if (options.limit) query.set('limit', String(options.limit));
+  const suffix = query.toString() ? `?${query.toString()}` : '';
+  return request<NotificationPage>(
+    `api/v1/app/notifications${suffix}`,
+    { method: 'GET', token, headers: { [APP_ID_HEADER]: appId } },
+    fetchImpl,
+  );
+}
+
+export async function getUnreadNotificationCount(token: string, appId: string, fetchImpl: Fetch = fetch): Promise<number> {
+  const data = await request<{ unreadCount: number }>(
+    'api/v1/app/notifications/unread-count',
+    { method: 'GET', token, headers: { [APP_ID_HEADER]: appId } },
+    fetchImpl,
+  );
+  return data.unreadCount;
+}
+
+/** Tandai pesan terbaca (maks. 100 id); tanpa `ids` = semua. Mengembalikan sisa yang belum dibaca. */
+export async function markNotificationsRead(
+  token: string,
+  appId: string,
+  ids?: string[],
+  fetchImpl: Fetch = fetch,
+): Promise<number> {
+  const data = await request<{ unreadCount: number }>(
+    'api/v1/app/notifications/read',
+    { method: 'POST', token, body: ids ? { ids } : {}, headers: { [APP_ID_HEADER]: appId } },
+    fetchImpl,
+  );
+  return data.unreadCount;
+}

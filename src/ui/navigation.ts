@@ -10,6 +10,7 @@ export type Screen =
   | { name: 'onboarding' }
   | { name: 'healthMonitor' }
   | { name: 'about' }
+  | { name: 'messages' }
   | { name: 'detail'; metric: MetricKey }
   | { name: 'diagnostics' }
   | { name: 'login' }

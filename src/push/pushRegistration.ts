@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 
 import { registerAppDevice, revokeAppDevice } from '../api/client';
 import { APP_NAME } from '../branding';
+import { OPEN_MESSAGES_DATA } from './pushOpen';
 
 // Push notifikasi dari EpicSehat (FCM). Isi push sengaja umum (judul klinik,
 // kalimat tetap) dan tanpa data kesehatan; isi pesannya diambil aplikasi dari
@@ -14,6 +15,16 @@ import { APP_NAME } from '../branding';
 
 const DEVICE_ID_KEY = 'epicsehat_push_device_id';
 const FOREGROUND_CHANNEL_ID = 'epicsehat-messages';
+
+const pushListeners = new Set<() => void>();
+
+/** Dipanggil tiap push tiba selagi aplikasi terbuka (mis. untuk menyegarkan jumlah pesan belum dibaca). Mengembalikan fungsi berhenti. */
+export function onPushReceived(listener: () => void): () => void {
+  pushListeners.add(listener);
+  return () => {
+    pushListeners.delete(listener);
+  };
+}
 
 const platform = (): 'ANDROID' | 'IOS' => (Platform.OS === 'ios' ? 'IOS' : 'ANDROID');
 
@@ -67,6 +78,7 @@ export function listenForPush(getAccessToken: () => Promise<string | null>): () 
   });
 
   const stopMessage = onMessage(getMessaging(), async (message) => {
+    pushListeners.forEach((listener) => listener());
     const title = message.notification?.title ?? APP_NAME;
     const body = message.notification?.body;
     if (!body) return;
@@ -75,7 +87,13 @@ export function listenForPush(getAccessToken: () => Promise<string | null>): () 
       name: 'Pesan dari klinik',
       importance: AndroidImportance.DEFAULT,
     });
-    await notifee.displayNotification({ title, body, android: { channelId } });
+    await notifee.displayNotification({
+      title,
+      body,
+      data: OPEN_MESSAGES_DATA,
+      // Tanpa pressAction, ketukan di Android tidak membuka aplikasi.
+      android: { channelId, pressAction: { id: 'default' } },
+    });
   });
 
   return () => {

@@ -5,7 +5,9 @@ import { AccountCard, autoSyncNote, type AccountCardProps } from './Account';
 import { Button, Footer, PlaceholderNote } from './components';
 import { EpicPlaceholderPage } from './EpicPlaceholderPage';
 import type { IconName } from './metrics';
+import { badgeText } from './notificationModel';
 import { MenuRow, SettingCard } from './settingParts';
+import { colors } from './theme';
 
 /**
  * Tab Epic. Belum masuk: tombol masuk dan ajakan "ingin dipantau". Sudah masuk:
@@ -13,6 +15,9 @@ import { MenuRow, SettingCard } from './settingParts';
  * Program, fungsi lain, dan Sign Out. Semua menu masih placeholder sampai API EpicSehat ada.
  */
 type MenuItem = { title: string; icon: IconName };
+
+/** Menu yang punya layar sungguhan (bukan placeholder). */
+const MESSAGES_TITLE = 'Pesan dari klinik';
 
 const MENU: { title: string; items: MenuItem[] }[] = [
   {
@@ -52,13 +57,20 @@ const MENU: { title: string; items: MenuItem[] }[] = [
   {
     title: 'Fungsi lain',
     items: [
-      { title: 'Pesan dari klinik', icon: 'chat-outline' },
+      { title: MESSAGES_TITLE, icon: 'chat-outline' },
       { title: 'Bantuan Teknis', icon: 'lifebuoy' },
     ],
   },
 ];
 
-export function EpicScreen(props: AccountCardProps & { onSignOut: () => void }) {
+export function EpicScreen(
+  props: AccountCardProps & {
+    onSignOut: () => void;
+    /** Pesan dari klinik yang belum dibaca; tampil di baris menunya. */
+    unreadMessages: number;
+    onOpenMessages: () => void;
+  },
+) {
   const [page, setPage] = useState<MenuItem | null>(null);
   const confirmSignOut = () =>
     Alert.alert(
@@ -90,7 +102,9 @@ export function EpicScreen(props: AccountCardProps & { onSignOut: () => void }) 
                   first={index === 0}
                   icon={item.icon}
                   title={item.title}
-                  onPress={() => setPage(item)}
+                  value={item.title === MESSAGES_TITLE && props.unreadMessages > 0 ? `${badgeText(props.unreadMessages)} baru` : undefined}
+                  valueColor={colors.danger}
+                  onPress={() => (item.title === MESSAGES_TITLE ? props.onOpenMessages() : setPage(item))}
                 />
               ))}
             </SettingCard>
