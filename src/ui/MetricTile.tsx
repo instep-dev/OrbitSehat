@@ -29,7 +29,7 @@ export function MetricTile(props: {
     <Pressable
       onPress={props.onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${props.title}, ${props.content.parts.map((p) => p.text).join('')}, ${props.content.score.label}`}
+      accessibilityLabel={`${props.title}, ${props.content.parts.map((p) => p.text).join('')}, ${props.content.score?.label ?? props.content.note}`}
       style={({ pressed }) => [
         styles.tile,
         { width: props.size, height: props.size, backgroundImage: props.tone.gradient },
@@ -65,13 +65,24 @@ export function MetricTile(props: {
             </Text>
           ))}
         </Text>
-        <Text style={[styles.score, { color: SCORE_COLORS[props.content.score.tone] }]} numberOfLines={1}>
-          {props.content.score.label}
-        </Text>
+        {props.content.score ? (
+          <Text
+            style={[styles.score, props.content.score.small && styles.scoreSmall, { color: SCORE_COLORS[props.content.score.tone] }]}
+            numberOfLines={1}
+          >
+            {props.content.score.label}
+          </Text>
+        ) : (
+          // Tanpa score, keterangan langsung di bawah angka.
+          <Text style={[styles.note, styles.noteUnderValue]} numberOfLines={3}>
+            {props.content.note}
+          </Text>
+        )}
       </View>
 
+      {/* Selalu ada satu elemen di dasar, supaya angka tidak terdorong ke bawah. */}
       <Text style={styles.note} numberOfLines={2}>
-        {props.content.note}
+        {props.content.score ? props.content.note : props.content.footer}
       </Text>
     </Pressable>
   );
@@ -93,5 +104,7 @@ const styles = StyleSheet.create({
   bgIcon: { position: 'absolute', opacity: 0.2 },
   middle: {},
   score: { ...ios.footnote, fontFamily: inter.bold, marginTop: 2 },
+  scoreSmall: { ...ios.caption1, fontFamily: inter.bold },
   note: { ...ios.caption2, color: '#5b6b82' },
+  noteUnderValue: { marginTop: 4 },
 });

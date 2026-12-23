@@ -2,15 +2,22 @@ import { StyleSheet, Text } from 'react-native';
 
 import type { LeaderboardSummaryState } from '../../hooks/useLeaderboardSummary';
 import { Card, Subtitle } from '../components';
-import { brand, colors, tones } from '../theme';
+import { brand, colors, goldRise, tones } from '../theme';
 import { inter } from '../typography';
 import { teamRankText } from './wellnessModel';
 
-/** Kartu Leaderboard di halaman Sehat: poin hari ini dan peringkat tim minggu ini. */
+/** Kartu Leaderboard di halaman Sehat: poin hari ini dan peringkat tim minggu ini. Di luar program: "Pencapaian". */
 export function LeaderboardCard(props: LeaderboardSummaryState & { onPress: () => void }) {
   const { summary } = props;
   return (
-    <Card tone={tones.neutral} title="Leaderboard" icon="trophy-outline" flat onPress={props.onPress}>
+    <Card
+      tone={tones.gold}
+      background={goldRise}
+      // null = bukan peserta program; selama belum termuat tetap "Leaderboard".
+      title={summary === null ? 'Pencapaian' : 'Leaderboard'}
+      icon={summary === null ? 'medal-outline' : 'trophy-outline'}
+      onPress={props.onPress}
+    >
       {summary ? (
         <>
           <Text style={styles.points}>

@@ -10,6 +10,8 @@ export type ScoreTone = 'good' | 'attention' | 'alert' | 'neutral';
 export interface Score {
   label: string;
   tone: ScoreTone;
+  /** Label panjang: ditampilkan dengan huruf lebih kecil supaya tidak terpotong di kartu. */
+  small?: boolean;
 }
 
 export const SCORE_COLORS: Record<ScoreTone, string> = {
@@ -21,7 +23,7 @@ export const SCORE_COLORS: Record<ScoreTone, string> = {
 
 const GOOD: Score = { label: 'Baik', tone: 'good' };
 const ATTENTION: Score = { label: 'Perhatian', tone: 'attention' };
-const ALERT: Score = { label: 'Perlu perhatian', tone: 'alert' };
+const ALERT: Score = { label: 'Perlu Perhatian', tone: 'alert' };
 export const NO_DATA: Score = { label: 'Belum ada data', tone: 'neutral' };
 
 /** Rata-rata detak jantung hari ini (bukan bacaan terakhir, supaya lonjakan karena olahraga tidak menyesatkan). */
@@ -44,7 +46,7 @@ export function sleepScore(totalMinutes: number | null, goalHours: number): Scor
   if (totalMinutes === null) return NO_DATA;
   const ratio = totalMinutes / (goalHours * 60);
   if (ratio >= 1) return GOOD;
-  if (ratio >= 0.75) return ATTENTION;
+  if (ratio >= 0.75) return { label: 'Perlu Perhatian', tone: 'attention' };
   return ALERT;
 }
 
@@ -57,7 +59,7 @@ export const HRV_MIN_BASELINE_DAYS = 2;
  */
 export function hrvScore(todayAvg: number | null, priorAvgs: number[]): Score {
   if (todayAvg === null) return NO_DATA;
-  if (priorAvgs.length < HRV_MIN_BASELINE_DAYS) return { label: 'Belum cukup data', tone: 'neutral' };
+  if (priorAvgs.length < HRV_MIN_BASELINE_DAYS) return { label: 'Belum cukup data', tone: 'neutral', small: true };
   const baseline = priorAvgs.reduce((sum, value) => sum + value, 0) / priorAvgs.length;
   if (todayAvg >= baseline * 0.9) return GOOD;
   if (todayAvg >= baseline * 0.7) return ATTENTION;
@@ -69,9 +71,4 @@ export function stressScore(value: number | null): Score {
   if (value === null) return NO_DATA;
   const tone: ScoreTone = value < 60 ? 'good' : value < 80 ? 'attention' : 'alert';
   return { label: stressLevel(value), tone };
-}
-
-/** Tekanan darah hanya perkiraan non-diagnosis: tanpa penilaian dan tanpa warna peringatan. */
-export function pressureScore(hasReading: boolean): Score {
-  return hasReading ? { label: 'Perkiraan', tone: 'neutral' } : NO_DATA;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { heartScore, hrvScore, pressureScore, sleepScore, spo2Score, stressScore } from './scores';
+import { heartScore, hrvScore, sleepScore, spo2Score, stressScore } from './scores';
 
 describe('heartScore', () => {
   it('60-100 baik; 50-59 dan 101-110 perhatian; selain itu perlu perhatian', () => {
@@ -45,8 +45,8 @@ describe('hrvScore', () => {
   });
 
   it('butuh minimal 2 hari pembanding', () => {
-    expect(hrvScore(50, [50])).toEqual({ label: 'Belum cukup data', tone: 'neutral' });
-    expect(hrvScore(50, [])).toEqual({ label: 'Belum cukup data', tone: 'neutral' });
+    expect(hrvScore(50, [50])).toEqual({ label: 'Belum cukup data', tone: 'neutral', small: true });
+    expect(hrvScore(50, [])).toEqual({ label: 'Belum cukup data', tone: 'neutral', small: true });
   });
 });
 
@@ -56,12 +56,5 @@ describe('stressScore', () => {
     expect(stressScore(50)).toEqual({ label: 'Normal', tone: 'good' });
     expect(stressScore(70)).toEqual({ label: 'Sedang', tone: 'attention' });
     expect(stressScore(90)).toEqual({ label: 'Tinggi', tone: 'alert' });
-  });
-});
-
-describe('pressureScore', () => {
-  it('selalu netral - tanpa warna peringatan untuk perkiraan tekanan darah', () => {
-    expect(pressureScore(true)).toEqual({ label: 'Perkiraan', tone: 'neutral' });
-    expect(pressureScore(false).tone).toBe('neutral');
   });
 });

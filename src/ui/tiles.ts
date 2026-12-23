@@ -1,11 +1,10 @@
 import type { DaySnapshot } from '../domain/DaySnapshot';
 import type { LiveMeasurement, PressureEstimate } from './Dashboard';
-import { clock, duration, pad, pointsOf, sleepSummary, summarize } from './metrics';
+import { clock, pad, pointsOf, sleepSummary, summarize } from './metrics';
 import {
   NO_DATA,
   heartScore,
   hrvScore,
-  pressureScore,
   sleepScore,
   spo2Score,
   stressScore,
@@ -24,8 +23,11 @@ export interface ValuePart {
 
 export interface TileContent {
   parts: ValuePart[];
-  score: Score;
+  /** Tidak ada = baris score tidak ditampilkan (tekanan darah: tanpa penilaian). */
+  score?: Score;
   note: string;
+  /** Baris terpisah di dasar kartu (waktu data tekanan darah). */
+  footer?: string;
 }
 
 export interface TileInput {
@@ -41,6 +43,7 @@ export interface TileInput {
 
 const timeOf = (date: Date) => `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 const NONE = '--';
+const PRESSURE_DISCLAIMER = 'Perkiraan data, tidak untuk diagnosis.';
 
 function unitParts(value: string, unit: string): ValuePart[] {
   return [{ text: value }, ...(unit ? [{ text: unit, small: true }] : [])];
@@ -61,19 +64,19 @@ export function tileContent(key: TileKey, input: TileInput): TileContent {
         { text: 'm', small: true },
       ],
       score: sleepScore(sleep.totalMinutes, input.sleepGoalHours),
-      note: `${clock(sleep.night.startMinute)}–${clock(sleep.night.endMinute)} · Deep ${duration(sleep.stages.deep)}`,
+      note: `Jam Tidur: ${clock(sleep.night.startMinute)}–${clock(sleep.night.endMinute)}`,
     };
   }
 
   if (key === 'pressure') {
     if (input.live === 'pressure') {
-      return { parts: unitParts(NONE, ' mmHg'), score: pressureScore(false), note: 'Mengukur... duduk tenang, tangan diam.' };
+      return { parts: unitParts(NONE, ' mmHg'), note: 'Mengukur... duduk tenang, tangan diam.' };
     }
     const latest = input.pressures[0];
     return {
       parts: unitParts(latest ? `${latest.systolic}/${latest.diastolic}` : '--/--', ' mmHg'),
-      score: pressureScore(!!latest),
-      note: latest ? `Non-diagnosis · pukul ${timeOf(latest.takenAt)}` : 'Non-diagnosis · ketuk untuk mengukur',
+      note: PRESSURE_DISCLAIMER,
+      footer: latest ? `Data per: ${timeOf(latest.takenAt)}` : undefined,
     };
   }
 
@@ -94,16 +97,15 @@ export function tileContent(key: TileKey, input: TileInput): TileContent {
     return { parts: unitParts(NONE, unit), score: NO_DATA, note: 'Belum ada data hari ini' };
   }
   const last = String(summary.last.value);
-  const lastAt = clock(summary.last.minuteOfDay);
 
   if (key === 'stress') {
     return {
       parts: unitParts(last, ''),
       score: stressScore(summary.last.value),
-      note: `Non-klinis · terakhir ${lastAt}`,
+      note: 'Non-Klinis',
     };
   }
-  const note = `Terakhir ${lastAt} · rata-rata ${summary.avg}`;
+  const note = `Rata-rata: ${summary.avg}${unit}`;
   if (key === 'heart') return { parts: unitParts(last, unit), score: heartScore(summary.avg), note };
   if (key === 'spo2') return { parts: unitParts(last, unit), score: spo2Score(summary.avg), note };
 

@@ -24,8 +24,10 @@ export function Card(props: {
   children: ReactNode;
   /** true = latar polos (colors.surface), bukan gradasi warna tone - dipakai kartu EpicSehat di Akun. */
   flat?: boolean;
+  /** Gradasi khusus yang menggantikan gradasi warna tone. */
+  background?: string;
 }) {
-  const background = props.flat ? { backgroundColor: colors.surface } : { backgroundImage: props.tone.gradient };
+  const background = props.flat ? { backgroundColor: colors.surface } : { backgroundImage: props.background ?? props.tone.gradient };
   const body = (
     <>
     <View style={styles.cardRow}>

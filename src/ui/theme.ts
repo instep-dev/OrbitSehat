@@ -43,6 +43,9 @@ export const colors = {
   dangerSurface: '#fdecea',
 };
 
+/** Latar kartu Leaderboard/Pencapaian: emas di bawah, memudar ke putih di atas. */
+export const goldRise = 'linear-gradient(0deg, #f1cf6a 0%, #fbe9ad 45%, #ffffff 100%)';
+
 export const heroGradient = 'linear-gradient(160deg, #ffffff 0%, #e6efff 55%, #d5e4ff 100%)';
 
 /** Warna brand OrbitSehat - lihat memori "orbitsehat brand colors". */

@@ -32,7 +32,7 @@ describe('tileContent', () => {
   it('tanpa data: strip, score belum ada data, keterangan jelas', () => {
     const content = tileContent('heart', input());
     expect(text(content.parts)).toBe('--  bpm'.replace('  ', ' '));
-    expect(content.score.label).toBe('Belum ada data');
+    expect(content.score?.label).toBe('Belum ada data');
     expect(content.note).toBe('Belum ada data hari ini');
   });
 
@@ -43,13 +43,13 @@ describe('tileContent', () => {
     );
     expect(content.parts).toEqual([{ text: '80' }, { text: ' bpm', small: true }]);
     expect(content.score).toEqual({ label: 'Baik', tone: 'good' });
-    expect(content.note).toBe('Terakhir 10:00 · rata-rata 75');
+    expect(content.note).toBe('Rata-rata: 75 bpm');
   });
 
   it('SpO2 memakai satuan persen', () => {
     const content = tileContent('spo2', input({ today: day({ spo2: [{ dayOffset: 0, hour: 3, min: 94, max: 96 }] }) }));
     expect(content.parts).toEqual([{ text: '96' }, { text: '%', small: true }]);
-    expect(content.score.tone).toBe('good');
+    expect(content.score?.tone).toBe('good');
   });
 
   it('tidur: jam dan menit dengan satuan kecil, score terhadap target', () => {
@@ -65,31 +65,36 @@ describe('tileContent', () => {
     };
     const content = tileContent('sleep', input({ today: day({ sleep }) }));
     expect(content.parts).toEqual([{ text: '6' }, { text: 'h', small: true }, { text: ' 30' }, { text: 'm', small: true }]);
-    expect(content.score.tone).toBe('attention');
-    expect(content.note).toBe('22:30–06:30 · Deep 1h 30m');
-    expect(tileContent('sleep', input({ today: day({ sleep }), sleepGoalHours: 6 })).score.tone).toBe('good');
+    expect(content.score?.tone).toBe('attention');
+    expect(content.note).toBe('Jam Tidur: 22:30–06:30');
+    expect(tileContent('sleep', input({ today: day({ sleep }), sleepGoalHours: 6 })).score?.tone).toBe('good');
   });
 
   it('tekanan darah: perkiraan terakhir, score netral, keterangan non-diagnosis', () => {
     const takenAt = new Date(2026, 11, 6, 10, 30);
     const content = tileContent('pressure', input({ pressures: [{ systolic: 118, diastolic: 76, takenAt }] }));
     expect(content.parts).toEqual([{ text: '118/76' }, { text: ' mmHg', small: true }]);
-    expect(content.score).toEqual({ label: 'Perkiraan', tone: 'neutral' });
-    expect(content.note).toBe('Non-diagnosis · pukul 10:30');
-    expect(text(tileContent('pressure', input()).parts)).toBe('--/-- mmHg');
+    expect(content.score).toBeUndefined();
+    expect(content.note).toBe('Perkiraan data, tidak untuk diagnosis.');
+    expect(content.footer).toBe('Data per: 10:30');
+    const empty = tileContent('pressure', input());
+    expect(text(empty.parts)).toBe('--/-- mmHg');
+    expect(empty.score).toBeUndefined();
+    expect(empty.note).toBe('Perkiraan data, tidak untuk diagnosis.');
   });
 
   it('HRV dibandingkan hari-hari sebelumnya', () => {
     const hrv = (value: number) => day({ hrv: [{ minuteOfDay: 600, value }] });
     const good = tileContent('hrv', input({ today: hrv(50), priorDays: [hrv(50), hrv(52)] }));
-    expect(good.score.tone).toBe('good');
-    expect(tileContent('hrv', input({ today: hrv(50) })).score.label).toBe('Belum cukup data');
+    expect(good.score?.tone).toBe('good');
+    expect(tileContent('hrv', input({ today: hrv(50) })).score?.label).toBe('Belum cukup data');
   });
 
   it('stres: tanpa satuan, label dari stressLevel', () => {
     const content = tileContent('stress', input({ today: day({ stress: [{ minuteOfDay: 600, value: 25 }] }) }));
     expect(content.parts).toEqual([{ text: '25' }]);
     expect(content.score).toEqual({ label: 'Rileks', tone: 'good' });
+    expect(content.note).toBe('Non-Klinis');
   });
 
   it('saat mengukur langsung: menampilkan hasil langsung, bukan ringkasan hari', () => {

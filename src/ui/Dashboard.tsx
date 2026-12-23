@@ -16,7 +16,7 @@ import { heroKeyFor } from './hero';
 import { HISTORY_DAYS } from '../domain/dayKey';
 import { METRICS, longDate, pad, stepTotals, type MetricKey } from './metrics';
 import { MetricTile } from './MetricTile';
-import { brand, colors, sehatBackground, tones } from './theme';
+import { brand, colors, goldRise, sehatBackground, tones } from './theme';
 import { inter, ios } from './typography';
 import { TILE_ORDER, tileContent } from './tiles';
 
@@ -37,6 +37,8 @@ const HERO_IMAGES = {
 // Gambar hero berukuran 896x1200 (potret).
 const HERO_ASPECT = 1200 / 896;
 const PAGE_PADDING = 16;
+// Judul kartu di halaman Sehat yang berbeda dari judul metrik di halaman lain.
+const CARD_TITLES: Partial<Record<MetricKey, string>> = { sleep: 'Durasi Tidur', spo2: 'SpO₂', hrv: 'HRV' };
 const TILE_GAP = 12;
 
 /** Jarak sapaan dari atas hero; turun selama badge status tampil di atasnya. */
@@ -52,7 +54,7 @@ export interface DashboardProps {
   /** Menentukan gambar hero; null = belum diisi. */
   gender: Gender | null;
   syncing: boolean;
-  /** Sudah masuk ke EpicSehat; menentukan Leaderboard (ya) atau Achievement (belum). */
+  /** Sudah masuk ke EpicSehat; menentukan Leaderboard (ya) atau Pencapaian (belum). */
   signedIn: boolean;
   leaderboard: LeaderboardSummaryState;
   onOpenLeaderboard: () => void;
@@ -149,7 +151,7 @@ export function Dashboard(props: DashboardProps) {
         {props.signedIn ? (
           <LeaderboardCard {...props.leaderboard} onPress={props.onOpenLeaderboard} />
         ) : (
-          <Card tone={tones.gold} title="Achievement" icon="medal-outline">
+          <Card tone={tones.gold} background={goldRise} title="Pencapaian" icon="medal-outline">
             <Subtitle>Segera hadir: kumpulkan pencapaian dari aktivitas harian Anda.</Subtitle>
           </Card>
         )}
@@ -160,7 +162,7 @@ export function Dashboard(props: DashboardProps) {
             return (
               <MetricTile
                 key={key}
-                title={metric.title}
+                title={CARD_TITLES[key] ?? metric.title}
                 icon={metric.icon}
                 tone={metric.tone}
                 size={tileSize}
@@ -179,8 +181,7 @@ export function Dashboard(props: DashboardProps) {
           })}
         </View>
 
-        {/* Placeholder - sama dengan di tab Jurnal (MetricDetail), belum ada isinya. */}
-        <PlaceholderNote />
+        <PlaceholderNote text="Tap tiap metrik untuk info lebih detil." />
       </View>
     </ScrollView>
   );

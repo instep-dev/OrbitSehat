@@ -8,10 +8,13 @@ import { inter, ios } from './typography';
 /** Rasio lebar:tinggi kartu (2.9 dipendekkan ~20%); dipakai Dashboard untuk menghitung tingginya. */
 export const ACTIVITY_CARD_RATIO = 3.6;
 
+/** Label target menurut level yang sudah dicapai (0, 1, 2); level 3 tidak punya target lagi. */
+const TARGET_LABELS = ['Target awal', 'Target harian', 'Target Max'] as const;
+
 /**
  * Raport aktivitas umum: kartu pipih (lihat ACTIVITY_CARD_RATIO). Ikon di
- * paling kiri; di sebelahnya label status, dan di bawahnya jumlah langkah
- * (kiri) serta target level berikutnya (kanan).
+ * paling kiri; di sebelahnya jumlah langkah, dan di bawahnya target level
+ * berikutnya (lihat TARGET_LABELS).
  */
 export function ActivityReportCard(props: {
   steps: number;
@@ -24,23 +27,26 @@ export function ActivityReportCard(props: {
     <Pressable
       onPress={props.onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${level.label}, ${props.steps} langkah, buka detail aktivitas`}
+      accessibilityLabel={`${props.steps} langkah, ${
+        level.nextTarget === null ? 'level tertinggi tercapai' : `${TARGET_LABELS[level.level as 0 | 1 | 2]} ${level.nextTarget}`
+      }, buka detail aktivitas`}
       style={({ pressed }) => [styles.card, props.style, pressed && styles.pressed]}
     >
       <View style={styles.iconBox}>
         <Icon name="shoe-print" size={30} color={tones.activity.ink} />
       </View>
       <View style={styles.body}>
-        <View style={styles.row}>
-          <Text style={styles.steps} numberOfLines={1}>
-            {props.steps.toLocaleString('id-ID')} langkah
-          </Text>
-          <Text style={styles.target} numberOfLines={1}>
-            {level.nextTarget === null ? 'Level tertinggi tercapai' : `Target ${level.nextTarget.toLocaleString('id-ID')}`}
-          </Text>
-        </View>
-        <Text style={styles.status} numberOfLines={1}>
-          {level.label}
+        <Text style={styles.steps} numberOfLines={1}>
+          {props.steps.toLocaleString('id-ID')} langkah
+        </Text>
+        <Text style={styles.target} numberOfLines={1}>
+          {level.nextTarget === null ? (
+            'Level tertinggi tercapai'
+          ) : (
+            <>
+              {TARGET_LABELS[level.level as 0 | 1 | 2]}: <Text style={styles.targetValue}>{level.nextTarget.toLocaleString('id-ID')}</Text>
+            </>
+          )}
         </Text>
       </View>
     </Pressable>
@@ -77,8 +83,7 @@ const styles = StyleSheet.create({
     marginRight: 16,
   },
   body: { flex: 1, justifyContent: 'center' },
-  status: { ...ios.footnote, fontFamily: inter.semibold, color: colors.muted, marginTop: 4 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   steps: { ...ios.title3, fontFamily: inter.bold, fontVariant: ['tabular-nums'], color: tones.activity.accent },
-  target: { ...ios.caption2, color: colors.muted, marginLeft: 8, flexShrink: 1 },
+  target: { ...ios.footnote, color: colors.muted, marginTop: 4 },
+  targetValue: { fontFamily: inter.bold, color: colors.ink },
 });
