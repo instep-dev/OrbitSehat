@@ -40,6 +40,7 @@ const LABELS: Record<string, { label: string; icon: IconName }> = {
   RECOMMENDATION: { label: 'Rekomendasi', icon: 'lightbulb-on-outline' },
   CLINIC_MESSAGE: { label: 'Pesan klinik', icon: 'hospital-building' },
   CAMPAIGN: { label: 'Informasi', icon: 'bullhorn-outline' },
+  SUPPORT_REPLY: { label: 'Balasan Bantuan Teknis', icon: 'lifebuoy' },
 };
 
 export function notificationKind(type: string): { label: string; icon: IconName } {

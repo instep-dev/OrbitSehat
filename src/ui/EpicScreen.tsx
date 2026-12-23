@@ -10,17 +10,19 @@ import type { IconName } from './metrics';
 import { badgeText } from './notificationModel';
 import { isWellnessPage, WellnessPage } from './wellness/WellnessPage';
 import { MenuRow, SettingCard } from './settingParts';
+import { SupportScreen } from './support/SupportScreen';
 import { colors } from './theme';
 
 /**
  * Tab Epic. Belum masuk: tombol masuk dan ajakan "ingin dipantau". Sudah masuk:
  * kartu akun (status persetujuan/sinkronisasi), Pantauan EpicSehat, Wellness & Health
- * Program, fungsi lain, dan Sign Out. Raport, Interaksi Medis, Check-in, dan Wellness sudah terhubung ke EpicSehat; sisanya masih placeholder.
+ * Program, fungsi lain, dan Sign Out. Raport, Interaksi Medis, Check-in, Wellness, dan Bantuan Teknis sudah terhubung ke EpicSehat; sisanya masih placeholder.
  */
 type MenuItem = { title: string; icon: IconName };
 
 /** Menu yang punya layar sungguhan (bukan placeholder). */
 const MESSAGES_TITLE = 'Pesan dari klinik';
+const SUPPORT_TITLE = 'Bantuan Teknis';
 
 const MENU: { title: string; items: MenuItem[] }[] = [
   {
@@ -61,7 +63,7 @@ const MENU: { title: string; items: MenuItem[] }[] = [
     title: 'Fungsi lain',
     items: [
       { title: MESSAGES_TITLE, icon: 'chat-outline' },
-      { title: 'Bantuan Teknis', icon: 'lifebuoy' },
+      { title: SUPPORT_TITLE, icon: 'lifebuoy' },
     ],
   },
 ];
@@ -106,6 +108,10 @@ export function EpicScreen(
 
   if (props.session && page && isMedicalPage(page.title)) {
     return <MedicalPage title={page.title} token={props.session.accessToken} onBack={() => setPage(null)} />;
+  }
+
+  if (props.session && page?.title === SUPPORT_TITLE) {
+    return <SupportScreen token={props.session.accessToken} onBack={() => setPage(null)} />;
   }
 
   if (props.session && page) {
