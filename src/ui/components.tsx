@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { IconName } from './metrics';
-import { brand, colors, type Tone } from './theme';
+import { brand, colors, tones, type Tone } from './theme';
 import { inter } from './typography';
 
 export function Icon(props: { name: IconName; size: number; color: string }) {
@@ -240,14 +240,21 @@ export function Button(props: {
   variant?: 'solid' | 'outline';
   icon?: IconName;
   disabled?: boolean;
-  /** Override warna teks/ikon solid (default putih) - dipakai saat bg terang seperti mint. */
+  /** Override warna teks/ikon (default navy). */
   textColor?: string;
   /** Tombol kecil selebar isinya, di tengah. */
   compact?: boolean;
+  /** Lebar minimum, untuk melebarkan tombol compact. */
+  minWidth?: number;
 }) {
-  const accent = props.tone?.accent ?? '#1c6dd0';
   const solid = (props.variant ?? 'solid') === 'solid';
-  const ink = props.textColor ?? (solid ? '#ffffff' : accent);
+  // Standar: mint-button (solid) dan white-button (outline). Tone metrik non-biru tetap memakai warnanya sendiri.
+  const accent = props.tone?.accent;
+  const standard = !accent || accent === tones.spo2.accent || accent === tones.neutral.accent;
+  const ink = props.textColor ?? (standard ? brand.navy : solid ? '#ffffff' : accent);
+  const surface = solid
+    ? { backgroundColor: standard ? brand.mint : accent }
+    : { borderWidth: 1.5, borderColor: standard ? brand.mint : accent, backgroundColor: '#ffffff' };
   return (
     <Pressable
       onPress={props.onPress}
@@ -256,7 +263,8 @@ export function Button(props: {
       style={({ pressed }) => [
         styles.button,
         props.compact && styles.buttonCompact,
-        solid ? { backgroundColor: accent } : { borderWidth: 1.5, borderColor: accent, backgroundColor: '#ffffffaa' },
+        props.minWidth !== undefined && { minWidth: props.minWidth },
+        surface,
         (props.disabled || pressed) && styles.dim,
       ]}
     >

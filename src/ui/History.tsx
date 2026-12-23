@@ -55,8 +55,9 @@ export function HistoryScreen(props: Omit<MetricDetailProps, 'metric' | 'onBack'
                   accessibilityState={{ selected: active }}
                   style={[styles.button, { backgroundImage: active ? activeGradient(tone) : tone.gradient, borderColor: active ? tone.accent : colors.border }]}
                 >
-                  <Text style={[styles.buttonText, { color: active ? '#ffffff' : colors.muted }]} numberOfLines={1} adjustsFontSizeToFit>
-                    {option.label}
+                  <Text style={[styles.buttonText, { color: active ? '#ffffff' : colors.muted }]} numberOfLines={2}>
+                    {/* Label dua kata dipecah jadi dua baris, supaya ukuran hurufnya bisa sama di semua tombol. */}
+                    {option.label.replace(' ', '\n')}
                   </Text>
                 </Pressable>
               );
@@ -78,10 +79,10 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
+    paddingVertical: 8,
     paddingHorizontal: 4,
     borderRadius: 14,
     borderWidth: 2,
   },
-  buttonText: { fontSize: 13, letterSpacing: -0.08, fontFamily: inter.bold },
+  buttonText: { fontSize: 13, lineHeight: 17, letterSpacing: -0.08, fontFamily: inter.bold, textAlign: 'center' },
 });

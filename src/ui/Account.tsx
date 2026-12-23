@@ -249,8 +249,6 @@ export function AccountCard(props: AccountCardProps) {
             label="Masuk ke EpicSehat"
             icon="login"
             onPress={props.onLogin}
-            tone={{ ...tone, accent: brand.mint }}
-            textColor={brand.navy}
           />
         }
       >

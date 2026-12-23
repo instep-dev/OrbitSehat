@@ -63,7 +63,7 @@ function TicketList(props: { token: string; onBack: () => void; onNew: () => voi
   return (
     <Page title="Bantuan Teknis" onBack={props.onBack}>
       <Text style={shared.hint}>
-        Laporkan kendala aplikasi atau gelang, keluhan layanan, dan saran. Untuk keluhan kesehatan gunakan menu Interaksi Medis.
+        Laporkan kendala aplikasi atau smart band/ring, keluhan layanan, dan saran. Untuk keluhan kesehatan gunakan menu Interaksi Medis.
       </Text>
       <Button label="Buat laporan baru" icon="message-plus-outline" onPress={props.onNew} />
       <Text style={shared.heading}>Laporan Anda</Text>
@@ -83,7 +83,7 @@ function TicketList(props: { token: string; onBack: () => void; onNew: () => voi
                   #{t.number} · {categoryLabel(t.category)} · {formatNotificationTime(t.lastMessageAt)}
                 </Text>
                 <Text style={styles.subject}>{t.subject}</Text>
-                <Text style={shared.hint}>{t.unread ? 'Ada balasan baru' : statusLabel(t.status)}</Text>
+                <Text style={[shared.hint, styles.status]}>{t.unread ? 'Ada balasan baru' : statusLabel(t.status)}</Text>
               </Pressable>
             ))
           )
@@ -137,8 +137,9 @@ function NewTicket(props: { token: string; onBack: () => void; onCreated: (id: s
           </Pressable>
         ))}
       </View>
-      <Field label="Judul" placeholder="Contoh: gelang tidak tersambung" maxLength={120} editable={!busy} value={subject} onChangeText={setSubject} />
+      <Field style={styles.input} label="Judul" placeholder="Contoh: gelang tidak tersambung" maxLength={120} editable={!busy} value={subject} onChangeText={setSubject} />
       <Field
+        style={styles.input}
         label="Ceritakan masalahnya"
         placeholder="Apa yang terjadi dan kapan?"
         multiline
@@ -147,7 +148,7 @@ function NewTicket(props: { token: string; onBack: () => void; onCreated: (id: s
         value={message}
         onChangeText={setMessage}
       />
-      <Text style={shared.hint}>Versi aplikasi dan tipe ponsel ikut dikirim untuk membantu penelusuran.</Text>
+      <Text style={[shared.hint, styles.meta]}>Versi aplikasi dan tipe ponsel ikut dikirim untuk membantu penelusuran.</Text>
       <Button label="Kirim laporan" icon="send" disabled={busy || !canSubmit(subject, message)} onPress={() => void send()} />
       {busy ? <ActivityIndicator color={brand.navy} /> : null}
       {error ? <Notice tone="alert" text={error} /> : null}
@@ -195,7 +196,7 @@ function Thread(props: { token: string; id: string; onBack: () => void }) {
             ))}
             {canReply(ticket.status) ? (
               <>
-                <Field label="Balasan" multiline maxLength={4000} editable={!busy} value={reply} onChangeText={setReply} />
+                <Field style={styles.input} label="Balasan" multiline maxLength={4000} editable={!busy} value={reply} onChangeText={setReply} />
                 <Button label="Kirim balasan" icon="send" disabled={busy || !reply.trim()} onPress={() => void send()} />
               </>
             ) : (
@@ -214,9 +215,13 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.6 },
   subject: { fontFamily: inter.semibold, fontSize: 15, color: colors.ink, marginVertical: 2 },
   mine: { marginLeft: 24 },
+  input: { fontSize: 14 },
+  meta: { fontSize: 11, lineHeight: 15 },
+  status: { color: brand.navy, fontStyle: 'italic' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: colors.surface },
-  chipActive: { backgroundColor: brand.navy, borderColor: brand.navy },
+  chip: { borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 4, backgroundColor: colors.surface },
+  // Versi lebih muda dari brand.mint.
+  chipActive: { backgroundColor: '#C8FCE9', borderColor: brand.mint },
   chipText: { fontFamily: inter.semibold, fontSize: 13, color: colors.ink },
-  chipTextActive: { color: '#ffffff' },
+  chipTextActive: { color: brand.navy },
 });

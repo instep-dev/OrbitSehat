@@ -33,8 +33,6 @@ const PROFILE_FIELDS: { key: ProfileFieldKey; title: string; label: string; icon
   { key: 'stepLengthCm', title: 'Panjang langkah', label: 'Panjang langkah (cm)', icon: 'shoe-print' },
 ];
 
-const mintTone = { ...tones.neutral, accent: brand.mint };
-const DISCONNECT_PINK = '#d6336c';
 const timeOf = (date: Date) => `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 const toText = (value: number | null) => (value === null ? '' : String(value).replace('.', ','));
 
@@ -310,19 +308,19 @@ function DeviceCard(props: SettingScreenProps) {
           <Button
             label="Putuskan perangkat"
             onPress={props.onDisconnect}
-            tone={tones.neutral}
+            tone={{ ...tones.neutral, accent: colors.disconnect }}
             variant="outline"
-            textColor={DISCONNECT_PINK}
+            textColor={colors.disconnect}
             compact
           />
         ) : hasDevice ? (
           <>
-            <Button label="Sambungkan" icon="bluetooth-connect" onPress={props.onReconnect} tone={mintTone} textColor={brand.navy} />
+            <Button label="Sambungkan" icon="bluetooth-connect" onPress={props.onReconnect} />
             <View style={styles.actionGap} />
             <Button label="Lupakan perangkat" onPress={props.onDisconnect} tone={tones.neutral} variant="outline" />
           </>
         ) : (
-          <Button label="Pasangkan perangkat" icon="bluetooth-connect" onPress={props.onPair} tone={mintTone} textColor={brand.navy} />
+          <Button label="Pasangkan perangkat" icon="bluetooth-connect" onPress={props.onPair} />
         )}
       </View>
     </View>

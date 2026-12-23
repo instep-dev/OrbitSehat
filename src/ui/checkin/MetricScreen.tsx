@@ -104,7 +104,7 @@ export function MetricScreen(props: { title: string; token: string; onBack: () =
               <Field key={p.code} label={p.label} unit={p.unit} keyboardType="decimal-pad" value={fields[p.code]?.value ?? ''} onChangeText={(value) => set(p.code, { value })} />
             ),
           )}
-          <Button label={busy ? 'Mengirim…' : 'Kirim ke klinik'} icon="send" disabled={busy} onPress={() => void submit()} variant="outline" />
+          <Button label={busy ? 'Mengirim…' : 'Kirim ke klinik'} icon="send" disabled={busy} onPress={() => void submit()} />
         </>
       )}
       {messages.map((m, index) => (

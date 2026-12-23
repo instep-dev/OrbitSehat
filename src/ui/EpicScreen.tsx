@@ -11,7 +11,7 @@ import { badgeText } from './notificationModel';
 import { isWellnessPage, WellnessPage } from './wellness/WellnessPage';
 import { MenuRow, SettingCard } from './settingParts';
 import { SupportScreen } from './support/SupportScreen';
-import { colors } from './theme';
+import { colors, tones } from './theme';
 
 /**
  * Tab Epic. Belum masuk: tombol masuk dan ajakan "ingin dipantau". Sudah masuk:
@@ -40,7 +40,7 @@ const MENU: { title: string; items: MenuItem[] }[] = [
       { title: 'Profil Lemak', icon: 'flask-outline' },
       { title: 'Tekanan Darah', icon: 'heart-pulse' },
       { title: 'HbA1C', icon: 'test-tube' },
-      { title: 'Asam Urat', icon: 'bone' },
+      { title: 'Asam Urat', icon: 'molecule' },
       { title: 'Kepatuhan Obat', icon: 'pill' },
     ],
   },
@@ -140,7 +140,7 @@ export function EpicScreen(
             </SettingCard>
           ))}
           <View style={styles.signOut}>
-            <Button label="Sign Out" icon="logout" onPress={confirmSignOut} variant="outline" />
+            <Button label="Sign Out" icon="logout" onPress={confirmSignOut} tone={{ ...tones.neutral, accent: colors.disconnect }} variant="outline" textColor={colors.disconnect} compact minWidth={220} />
           </View>
           {syncNote ? <PlaceholderNote text={syncNote} /> : null}
         </>

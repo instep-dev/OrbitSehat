@@ -186,8 +186,6 @@ function NotificationCard(props: { item: AppNotification; onPress: () => void; o
       </View>
       <View style={styles.cardBody}>
         <View style={styles.cardMeta}>
-          <Text style={styles.cardKind}>{kind.label}</Text>
-          {unread ? <View style={styles.dot} accessibilityLabel="Belum dibaca" /> : null}
           <Text style={styles.cardTime}>{formatNotificationTime(props.item.createdAt)}</Text>
           <Pressable
             onPress={props.onDelete}
@@ -199,6 +197,10 @@ function NotificationCard(props: { item: AppNotification; onPress: () => void; o
             <Icon name="trash-can-outline" size={20} color={colors.faint} />
           </Pressable>
         </View>
+        <View style={styles.cardTitle}>
+          <Text style={styles.cardKind}>{kind.label}</Text>
+          {unread ? <View style={styles.dot} accessibilityLabel="Belum dibaca" /> : null}
+        </View>
         <Text style={styles.cardText}>{props.item.text ?? 'Pesan tanpa isi.'}</Text>
       </View>
     </Pressable>
@@ -208,7 +210,7 @@ function NotificationCard(props: { item: AppNotification; onPress: () => void; o
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   tabs: { paddingHorizontal: 16, paddingTop: 8 },
-  delete: { marginLeft: 12 },
+  delete: { marginLeft: 'auto' },
   content: { padding: 16, paddingBottom: 40, flexGrow: 1 },
   markAll: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', gap: 6, paddingVertical: 8, marginBottom: 8 },
   markAllText: { fontFamily: inter.semibold, fontSize: 13, letterSpacing: -0.08, color: brand.navy },
@@ -234,10 +236,11 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   cardBody: { flex: 1 },
-  cardMeta: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
+  cardMeta: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
+  cardTitle: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
   cardKind: { fontFamily: inter.semibold, fontSize: 12, letterSpacing: 0, color: brand.navy },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.danger, marginLeft: 6 },
-  cardTime: { fontFamily: inter.regular, fontSize: 12, color: colors.faint, marginLeft: 'auto' },
+  cardTime: { fontFamily: inter.regular, fontSize: 12, color: colors.faint },
   cardText: { fontFamily: inter.regular, fontSize: 14, lineHeight: 21, letterSpacing: -0.16, color: colors.ink },
   empty: { alignItems: 'center', paddingTop: 64, paddingHorizontal: 24 },
   emptyTitle: { fontFamily: inter.bold, fontSize: 17, color: colors.ink, marginTop: 12, marginBottom: 6, textAlign: 'center' },

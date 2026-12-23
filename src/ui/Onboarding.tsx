@@ -16,8 +16,6 @@ import {
 import { brand, colors, tones } from './theme';
 import { inter } from './typography';
 
-const mintTone = { ...tones.neutral, accent: brand.mint };
-
 // Ilustrasi sementara berupa ikon; diganti gambar saat asetnya siap.
 const STEP_ICONS: Record<OnboardingStep, IconName> = {
   welcome: 'hand-wave-outline',
@@ -321,8 +319,6 @@ export function Onboarding(props: {
           label={primaryLabel}
           onPress={next}
           disabled={!canContinue}
-          tone={mintTone}
-          textColor={brand.navy}
         />
         {skippable ? (
           <Pressable

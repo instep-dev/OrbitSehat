@@ -41,6 +41,8 @@ export const colors = {
   border: '#e1e7f0',
   danger: '#b3261e',
   dangerSurface: '#fdecea',
+  /** Tombol Putuskan perangkat dan Sign Out. */
+  disconnect: '#e86a97',
 };
 
 /** Latar kartu Leaderboard/Pencapaian: emas di bawah, memudar ke putih di atas. */

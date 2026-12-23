@@ -6,8 +6,6 @@ import { Button } from './components';
 import { brand, colors, tones } from './theme';
 import { inter } from './typography';
 
-const mintTone = { ...tones.neutral, accent: brand.mint };
-
 function Dialog(props: { title: string; lead?: string; onCancel: () => void; children: ReactNode }) {
   return (
     <Modal transparent animationType="fade" onRequestClose={props.onCancel} statusBarTranslucent>
@@ -97,7 +95,7 @@ export function NumberFieldsDialog(props: {
           <Button label="Batal" onPress={props.onCancel} tone={tones.neutral} variant="outline" />
         </View>
         <View style={styles.action}>
-          <Button label="Simpan" onPress={save} tone={mintTone} textColor={brand.navy} />
+          <Button label="Simpan" onPress={save} />
         </View>
       </View>
     </Dialog>
