@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { AppNotification } from '../api/client';
-import { badgeText, compareSequence, formatNotificationTime, markLocallyRead, mergeNotifications, notificationKind } from './notificationModel';
+import { badgeText, compareSequence, formatNotificationTime, itemsForTab, markLocallyRead, mergeNotifications, notificationKind } from './notificationModel';
 
 const item = (id: string, sequence: string, readAt: string | null = null): AppNotification => ({
   id,
@@ -37,6 +37,18 @@ describe('markLocallyRead', () => {
   });
   it('tidak menimpa waktu baca yang sudah ada', () => {
     expect(markLocallyRead([item('a', '1', 'old')], undefined, 'T')[0].readAt).toBe('old');
+  });
+});
+
+describe('itemsForTab', () => {
+  const list = [item('a', '3'), item('b', '2', 'x'), item('c', '1', 'y')];
+  const ids = (items: AppNotification[]) => items.map((i) => i.id);
+  it('memisahkan yang belum dan sudah dibaca', () => {
+    expect(ids(itemsForTab(list, 'unread', new Set()))).toEqual(['a']);
+    expect(ids(itemsForTab(list, 'read', new Set()))).toEqual(['b', 'c']);
+  });
+  it('pesan yang baru dibaca tetap di tab belum dibaca', () => {
+    expect(ids(itemsForTab(list, 'unread', new Set(['b'])))).toEqual(['a', 'b']);
   });
 });
 

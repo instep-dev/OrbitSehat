@@ -20,6 +20,16 @@ export function markLocallyRead(items: AppNotification[], ids: string[] | undefi
   return items.map((item) => (!item.readAt && (!target || target.has(item.id)) ? { ...item, readAt } : item));
 }
 
+export type NotificationTab = 'unread' | 'read';
+
+/**
+ * Isi satu tab. `keptIds` = pesan yang baru dibaca selagi tab "Belum dibaca"
+ * terbuka: tetap di situ sampai pasien pindah tab, supaya tidak lenyap saat diketuk.
+ */
+export function itemsForTab(items: AppNotification[], tab: NotificationTab, keptIds: ReadonlySet<string>): AppNotification[] {
+  return items.filter((item) => (tab === 'unread' ? !item.readAt || keptIds.has(item.id) : !!item.readAt));
+}
+
 /** Angka di lencana: 1-99, selebihnya "99+". */
 export function badgeText(count: number): string {
   return count > 99 ? '99+' : String(count);

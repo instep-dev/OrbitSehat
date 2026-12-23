@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import type { AppNotification } from '../api/client';
-import { Button, Icon } from './components';
-import { formatNotificationTime, notificationKind } from './notificationModel';
+import { Button, Icon, SegmentedSlider } from './components';
+import { formatNotificationTime, itemsForTab, notificationKind, type NotificationTab } from './notificationModel';
 import { ScreenHeader } from './settingParts';
 import { brand, colors } from './theme';
 import { inter } from './typography';
@@ -18,31 +18,28 @@ export interface NotificationScreenProps {
   error: string | null;
   /** Gagal mengambil pesan yang lebih lama. */
   loadMoreError: string | null;
-  /** Ambil halaman pertama; hasilnya dipakai untuk menandai yang baru terbaca. */
+  /** Ambil halaman pertama. */
   onRefresh: () => Promise<AppNotification[] | null>;
   onLoadMore: () => void;
   onMarkRead: (ids?: string[]) => void;
+  /** false = gagal dihapus di server (pesannya dikembalikan ke daftar). */
+  onDelete: (item: AppNotification) => Promise<boolean>;
   onBack: () => void;
 }
 
 /**
- * "Pesan dari klinik": feed pesan dari EpicSehat, terbaru di atas. Pesan yang
- * tampil saat layar dibuka dianggap sudah dibaca (ditandai ke server), tetapi
- * titik "baru" tetap terlihat selama layar ini terbuka supaya pasien tahu mana
- * yang baru.
+ * "Pesan dari klinik": feed pesan dari EpicSehat, terbaru di atas, dibagi tab
+ * "Belum dibaca" dan "Sudah dibaca". Pesan ditandai dibaca saat diketuk (atau
+ * lewat "Tandai semua dibaca"), dan bisa dihapus satu per satu.
  */
 export function NotificationScreen(props: NotificationScreenProps) {
-  // id yang belum dibaca saat layar dibuka; hanya untuk menampilkan titik "baru".
-  const [freshIds, setFreshIds] = useState<Set<string>>(new Set());
-  const { onRefresh, onMarkRead } = props;
+  const { onRefresh, onMarkRead, onDelete } = props;
+  const [tab, setTab] = useState<NotificationTab>(props.unreadCount > 0 ? 'unread' : 'read');
+  const [keptIds, setKeptIds] = useState<Set<string>>(new Set());
   const loadedOnce = useRef(false);
 
   const load = async () => {
-    const received = await onRefresh();
-    if (!received) return;
-    const unread = received.filter((item) => !item.readAt).map((item) => item.id);
-    setFreshIds((current) => new Set([...current, ...unread]));
-    if (unread.length > 0) onMarkRead(unread);
+    await onRefresh();
   };
 
   useEffect(() => {
@@ -53,14 +50,50 @@ export function NotificationScreen(props: NotificationScreenProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const showEmpty = !props.loading && !props.error && props.items.length === 0;
+  const selectTab = (next: string) => {
+    setTab(next as NotificationTab);
+    setKeptIds(new Set());
+  };
+
+  const open = (item: AppNotification) => {
+    if (item.readAt) return;
+    setKeptIds((current) => new Set([...current, item.id]));
+    onMarkRead([item.id]);
+  };
+
+  const confirmDelete = (item: AppNotification) => {
+    Alert.alert('Hapus pesan?', 'Pesan ini hilang dari aplikasi. Catatan di klinik tetap tersimpan.', [
+      { text: 'Batal', style: 'cancel' },
+      {
+        text: 'Hapus',
+        style: 'destructive',
+        onPress: () =>
+          void onDelete(item).then((ok) => {
+            if (!ok) Alert.alert('Belum terhapus', 'Pesan belum bisa dihapus. Periksa koneksi lalu coba lagi.');
+          }),
+      },
+    ]);
+  };
+
+  const visible = itemsForTab(props.items, tab, keptIds);
+  const showEmpty = !props.loading && !props.error && visible.length === 0;
   const showError = !!props.error && props.items.length === 0;
 
   return (
     <View style={styles.screen}>
       <ScreenHeader title="Pesan dari klinik" onBack={props.onBack} />
+      <View style={styles.tabs}>
+        <SegmentedSlider
+          options={[
+            { key: 'unread', label: props.unreadCount > 0 ? `Belum dibaca (${props.unreadCount})` : 'Belum dibaca' },
+            { key: 'read', label: 'Sudah dibaca' },
+          ]}
+          value={tab}
+          onChange={selectTab}
+        />
+      </View>
       <FlatList
-        data={props.items}
+        data={visible}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={props.loading && props.items.length > 0} onRefresh={() => void load()} />}
@@ -74,9 +107,12 @@ export function NotificationScreen(props: NotificationScreenProps) {
             {props.error && props.items.length > 0 ? (
               <ErrorNotice title="Pesan belum bisa disegarkan" message={props.error} onRetry={() => void load()} />
             ) : null}
-            {props.unreadCount > 0 ? (
+            {tab === 'unread' && props.unreadCount > 0 ? (
               <Pressable
-                onPress={() => props.onMarkRead()}
+                onPress={() => {
+                  setKeptIds(new Set());
+                  props.onMarkRead();
+                }}
                 accessibilityRole="button"
                 accessibilityLabel="Tandai semua dibaca"
                 style={({ pressed }) => [styles.markAll, pressed && styles.pressed]}
@@ -87,7 +123,7 @@ export function NotificationScreen(props: NotificationScreenProps) {
             ) : null}
           </>
         }
-        renderItem={({ item }) => <NotificationCard item={item} fresh={freshIds.has(item.id)} />}
+        renderItem={({ item }) => <NotificationCard item={item} onPress={() => open(item)} onDelete={() => confirmDelete(item)} />}
         ListEmptyComponent={
           props.loading ? (
             <ActivityIndicator style={styles.spinner} color={brand.navy} />
@@ -103,7 +139,9 @@ export function NotificationScreen(props: NotificationScreenProps) {
           ) : showEmpty ? (
             <View style={styles.empty}>
               <Icon name="chat-outline" size={34} color={colors.faint} />
-              <Text style={styles.emptyTitle}>Belum ada pesan</Text>
+              <Text style={styles.emptyTitle}>
+                {props.items.length === 0 ? 'Belum ada pesan' : tab === 'unread' ? 'Semua pesan sudah dibaca' : 'Belum ada pesan yang dibaca'}
+              </Text>
               <Text style={styles.emptyText}>Pengingat, saran, dan pesan dari klinik EpicSehat akan muncul di sini.</Text>
             </View>
           ) : undefined
@@ -113,6 +151,9 @@ export function NotificationScreen(props: NotificationScreenProps) {
             <ActivityIndicator style={styles.spinner} color={brand.navy} />
           ) : props.loadMoreError ? (
             <ErrorNotice title="Pesan lama belum bisa dimuat" message={props.loadMoreError} onRetry={props.onLoadMore} />
+          ) : props.hasMore && !props.loading ? (
+            // Tab bisa kosong/pendek padahal pesan lama masih ada di server.
+            <Button label="Muat pesan lebih lama" onPress={props.onLoadMore} variant="outline" compact />
           ) : undefined
         }
       />
@@ -131,27 +172,43 @@ function ErrorNotice(props: { title: string; message: string; onRetry: () => voi
   );
 }
 
-function NotificationCard(props: { item: AppNotification; fresh: boolean }) {
+function NotificationCard(props: { item: AppNotification; onPress: () => void; onDelete: () => void }) {
   const kind = notificationKind(props.item.type);
+  const unread = !props.item.readAt;
   return (
-    <View style={[styles.card, props.fresh && styles.cardFresh]}>
+    <Pressable
+      onPress={props.onPress}
+      accessibilityHint={unread ? 'Ketuk untuk menandai dibaca' : undefined}
+      style={({ pressed }) => [styles.card, unread && styles.cardFresh, unread && pressed && styles.pressed]}
+    >
       <View style={styles.cardIcon}>
         <Icon name={kind.icon} size={18} color={brand.navy} />
       </View>
       <View style={styles.cardBody}>
         <View style={styles.cardMeta}>
           <Text style={styles.cardKind}>{kind.label}</Text>
-          {props.fresh ? <View style={styles.dot} accessibilityLabel="Baru" /> : null}
+          {unread ? <View style={styles.dot} accessibilityLabel="Belum dibaca" /> : null}
           <Text style={styles.cardTime}>{formatNotificationTime(props.item.createdAt)}</Text>
+          <Pressable
+            onPress={props.onDelete}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Hapus pesan"
+            style={({ pressed }) => [styles.delete, pressed && styles.pressed]}
+          >
+            <Icon name="trash-can-outline" size={20} color={colors.faint} />
+          </Pressable>
         </View>
         <Text style={styles.cardText}>{props.item.text ?? 'Pesan tanpa isi.'}</Text>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  tabs: { paddingHorizontal: 16, paddingTop: 8 },
+  delete: { marginLeft: 12 },
   content: { padding: 16, paddingBottom: 40, flexGrow: 1 },
   markAll: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', gap: 6, paddingVertical: 8, marginBottom: 8 },
   markAllText: { fontFamily: inter.semibold, fontSize: 13, letterSpacing: -0.08, color: brand.navy },

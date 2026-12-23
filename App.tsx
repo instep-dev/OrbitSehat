@@ -96,6 +96,7 @@ export default function App() {
     toast,
     loadDays: dayData.loadDays,
     addPressure: dayData.addPressure,
+    addHeartReading: dayData.addHeartReading,
     clearData: dayData.clearAll,
     adoptDevice: dayData.adoptDevice,
     pushToEpicSehat: account.pushToEpicSehat,
@@ -454,6 +455,7 @@ export default function App() {
           onRefresh={notifications.refresh}
           onLoadMore={() => void notifications.loadMore()}
           onMarkRead={(ids) => void notifications.markRead(ids)}
+          onDelete={notifications.remove}
           onBack={goHome}
         />
       );

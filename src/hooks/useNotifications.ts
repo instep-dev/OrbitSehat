@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import {
+  deleteNotifications,
   getNotifications,
   getUnreadNotificationCount,
   markNotificationsRead,
@@ -120,6 +121,25 @@ export function useNotifications(accessToken: string | null) {
     [appId, refreshUnread],
   );
 
+  /** Hapus satu pesan. Langsung hilang dari daftar; bila server gagal, dikembalikan dan hasilnya false. */
+  const remove = useCallback(
+    async (item: AppNotification): Promise<boolean> => {
+      const token = tokenRef.current;
+      if (!token) return false;
+      const generation = generationRef.current;
+      setItems((current) => current.filter((other) => other.id !== item.id));
+      try {
+        const remaining = await deleteNotifications(token, appId, [item.id]);
+        if (generation === generationRef.current) setUnreadCount(remaining);
+        return true;
+      } catch {
+        if (generation === generationRef.current) setItems((current) => mergeNotifications(current, [item]));
+        return false;
+      }
+    },
+    [appId],
+  );
+
   // Masuk/keluar: jumlah belum dibaca diambil sekali; keluar mengosongkan semuanya.
   const signedIn = accessToken !== null;
   useEffect(() => {
@@ -148,5 +168,5 @@ export function useNotifications(accessToken: string | null) {
     };
   }, [signedIn, refreshUnread]);
 
-  return { items, unreadCount, hasMore, loading, loadingMore, error, loadMoreError, refresh, loadMore, markRead, refreshUnread };
+  return { items, unreadCount, hasMore, loading, loadingMore, error, loadMoreError, refresh, loadMore, markRead, remove, refreshUnread };
 }

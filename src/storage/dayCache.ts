@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { CachedDay } from '../domain/dayCacheRules';
 import { recentDateKeys } from '../domain/dayKey';
 import type { DaySnapshot } from '../domain/DaySnapshot';
+import type { ManualHeartReading } from '../domain/manualHeart';
 import { isRingRecordsKey } from './ringRecords';
 
 // Cache data kesehatan perangkat selama 7 hari: satu kunci per tanggal, supaya
@@ -14,6 +15,7 @@ import { isRingRecordsKey } from './ringRecords';
 // dan tampilan offline, kegagalannya tidak boleh menggagalkan sinkron.
 const DAY_PREFIX = 'orbitsehat_daycache_';
 const PRESSURES_KEY = 'orbitsehat_pressures';
+const HEART_KEY = 'orbitsehat_manual_heart';
 
 const dayStorageKey = (dateKey: string) => `${DAY_PREFIX}${dateKey}`;
 const dateKeyOfStorageKey = (storageKey: string) => storageKey.slice(DAY_PREFIX.length);
@@ -125,15 +127,45 @@ export async function loadPressures(nowMs: number = Date.now()): Promise<StoredP
   }
 }
 
+export function parseHeartReadings(raw: unknown, nowMs: number = Date.now()): ManualHeartReading[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(
+      (item): item is ManualHeartReading =>
+        typeof item?.bpm === 'number' &&
+        typeof item?.takenAt === 'number' &&
+        typeof item?.deviceId === 'string' &&
+        nowMs - item.takenAt <= RETENTION_MS,
+    )
+    .map((item) => ({ bpm: item.bpm, takenAt: item.takenAt, deviceId: item.deviceId }));
+}
+
+export async function saveHeartReadings(readings: ManualHeartReading[]): Promise<void> {
+  try {
+    await AsyncStorage.setItem(HEART_KEY, JSON.stringify(parseHeartReadings(readings)));
+  } catch (error) {
+    console.log('[dayCache] gagal menyimpan detak jantung', error instanceof Error ? error.message : String(error));
+  }
+}
+
+export async function loadHeartReadings(nowMs: number = Date.now()): Promise<ManualHeartReading[]> {
+  try {
+    const raw = await AsyncStorage.getItem(HEART_KEY);
+    return raw ? parseHeartReadings(JSON.parse(raw), nowMs) : [];
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Hapus SEMUA data perangkat yang tersimpan di ponsel: riwayat hari, rekaman
- * mentah cincin (src/storage/ringRecords.ts), dan perkiraan tekanan darah. Profil, target, perangkat yang dipasangkan, dan akun
+ * mentah cincin (src/storage/ringRecords.ts), perkiraan tekanan darah, dan hasil ukur detak jantung. Profil, target, perangkat yang dipasangkan, dan akun
  * EpicSehat TIDAK disentuh; data yang sudah terkirim ke EpicSehat tetap ada.
  */
 export async function clearDeviceCache(): Promise<void> {
   try {
     const dayKeys = (await AsyncStorage.getAllKeys()).filter((key) => isDayKey(key) || isRingRecordsKey(key));
-    await AsyncStorage.multiRemove([...dayKeys, PRESSURES_KEY]);
+    await AsyncStorage.multiRemove([...dayKeys, PRESSURES_KEY, HEART_KEY]);
   } catch (error) {
     console.log('[dayCache] gagal menghapus', error instanceof Error ? error.message : String(error));
   }

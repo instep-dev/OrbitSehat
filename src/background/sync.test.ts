@@ -45,6 +45,7 @@ vi.mock('../storage/appState', () => ({
 
 // Cache memakai AsyncStorage (modul native) - ditiru.
 vi.mock('../storage/dayCache', () => ({
+  loadHeartReadings: async () => [],
   saveCachedDay: (...args: unknown[]) => saveCachedDay(...args),
 }));
 

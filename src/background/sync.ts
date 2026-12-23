@@ -4,7 +4,8 @@ import { getAdapter } from '../bands/registry';
 import type { BandSession } from '../bands/types';
 import { abortConnection, isDeviceBusy } from '../ble/core';
 import { dateKeyOfOffset } from '../domain/dayKey';
-import { saveCachedDay } from '../storage/dayCache';
+import { withManualHeart } from '../domain/manualHeart';
+import { loadHeartReadings, saveCachedDay } from '../storage/dayCache';
 import { buildSyncPayload, type SyncTierFlags } from '../sync/payload';
 import { syncDay } from '../sync/syncDay';
 import { loadDevice, loadLastSyncedAt, saveLastSyncedAt, saveSyncIntervalMinutes, type SyncTier } from '../storage/appState';
@@ -111,13 +112,16 @@ export async function runBackgroundSyncOnce(force = false): Promise<BackgroundSy
     // berakhir tidak menunggu putaran berikutnya untuk terkirim.
     const offsets = new Date().getHours() === 0 ? [0, 1] : [0];
 
+    // Server mengganti detak jantung sehari penuh, jadi hasil ukur manual harus ikut dikirim lagi.
+    const manualHeart = (await loadHeartReadings()).filter((r) => r.deviceId === device.id);
+
     let samplesSaved = 0;
     for (const offset of offsets) {
       const snapshot = await syncDay(bandSession, offset);
       // Salin juga ke cache 7 hari (tidak pernah melempar galat), supaya data ini
       // sudah ada saat aplikasi dibuka berikutnya walau perangkat belum tersambung.
       await saveCachedDay(dateKeyOfOffset(offset), { snapshot, fetchedAt: Date.now(), deviceId: device.id });
-      const payload = buildSyncPayload(snapshot, device, [], utcOffsetMinutes, dueTiers);
+      const payload = buildSyncPayload(withManualHeart(snapshot, manualHeart), device, [], utcOffsetMinutes, dueTiers);
       if (payload) {
         const result = await uploadDay(session.accessToken, payload);
         samplesSaved += result.samplesSaved;

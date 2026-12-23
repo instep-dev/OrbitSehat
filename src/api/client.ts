@@ -209,3 +209,13 @@ export async function markNotificationsRead(
   );
   return data.unreadCount;
 }
+
+/** Hapus pesan dari feed pasien (catatan di klinik tetap ada). Mengembalikan jumlah belum dibaca. */
+export async function deleteNotifications(token: string, appId: string, ids: string[], fetchImpl: Fetch = fetch): Promise<number> {
+  const data = await request<{ unreadCount: number }>(
+    'api/v1/app/notifications/delete',
+    { method: 'POST', token, body: { ids }, headers: { [APP_ID_HEADER]: appId } },
+    fetchImpl,
+  );
+  return data.unreadCount;
+}

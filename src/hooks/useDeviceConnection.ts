@@ -49,6 +49,7 @@ import { RwRingTransport } from '../bands/rwring/transport';
 import { isBluetoothOn, isDeviceBusy, requestBluetoothPermissions, startScan, stopScan, waitUntilDeviceFree } from '../ble/core';
 import { APP_NAME } from '../branding';
 import type { Battery } from '../domain/Battery';
+import { medianBpm, type ManualHeartReading } from '../domain/manualHeart';
 import {
   hasAppliedAutoMeasureDefaults,
   loadDevice,
@@ -127,6 +128,7 @@ export interface DeviceConnectionOptions {
   toast: ToastApi;
   loadDays: (offsets: number[], force: boolean, showProgress: boolean) => Promise<void>;
   addPressure: (estimate: PressureEstimate) => void;
+  addHeartReading: (reading: ManualHeartReading) => void;
   /** Lupakan data hari milik perangkat yang baru dilupakan pengguna (memori dan cache). */
   clearData: () => void | Promise<void>;
   /** Perangkat baru tersambung: data cache milik perangkat lain dibuang. */
@@ -184,6 +186,8 @@ export function useDeviceConnection(options: DeviceConnectionOptions) {
 
   const scanTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const measureTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Bacaan selama pengukuran detak jantung; null = tidak ada yang akan disimpan.
+  const heartSamples = useRef<number[] | null>(null);
   const phaseRef = useRef<Phase>('idle');
   const connectingRef = useRef(false);
   const reconnectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -243,6 +247,7 @@ export function useDeviceConnection(options: DeviceConnectionOptions) {
    */
   const resetToIdle = useCallback((note: string, forget = false, level: 'warning' | 'error' = 'warning') => {
     clearTimers();
+    heartSamples.current = null;
     const previous = client.current;
     client.current = null;
     void previous?.close().catch(() => undefined);
@@ -369,6 +374,27 @@ export function useDeviceConnection(options: DeviceConnectionOptions) {
     }
   };
 
+  const recordBpm = (bpm: number) => {
+    setLiveBpm(bpm);
+    heartSamples.current?.push(bpm);
+  };
+
+  /** Pengukuran detak jantung selesai: simpan nilai tengahnya lalu kirim ke EpicSehat. */
+  const saveHeartResult = () => {
+    const samples = heartSamples.current;
+    const deviceId = deviceRef.current?.id;
+    heartSamples.current = null;
+    if (!samples || !deviceId) return;
+    const bpm = medianBpm(samples);
+    if (bpm === null) {
+      toast.show('Hasil belum tersimpan: bacaan terlalu sedikit. Ukur lagi dengan tangan diam.', 'warning');
+      return;
+    }
+    latest.current.addHeartReading({ bpm, takenAt: Date.now(), deviceId });
+    toast.show(`Tersimpan: ${bpm} bpm`, 'success');
+    void pushToEpicSehat();
+  };
+
   /** Akhiri pengukuran live yang sedang berjalan dan beri tahu perangkat. */
   const stopMeasure = async () => {
     const kind = liveRef.current;
@@ -376,6 +402,7 @@ export function useDeviceConnection(options: DeviceConnectionOptions) {
     if (measureTimer.current) clearTimeout(measureTimer.current);
     measureTimer.current = null;
     setLiveState(null);
+    if (kind === 'heart') saveHeartResult();
     const ycbtKind = ycbtLiveKind(client.current, kind);
     if (ycbtKind) {
       await send('stop pengukuran', ycbtMeasureStop(ycbtKind));
@@ -391,6 +418,7 @@ export function useDeviceConnection(options: DeviceConnectionOptions) {
   const startMeasure = async (kind: Exclude<LiveMeasurement, null>) => {
     if (syncingRef.current || liveRef.current) return;
     toast.clear();
+    heartSamples.current = kind === 'heart' ? [] : null;
     if (kind === 'heart') setLiveBpm(null);
     else if (isFitbandLiveKind(kind)) setLiveValue(null);
     setLiveState(kind);
@@ -600,8 +628,9 @@ export function useDeviceConnection(options: DeviceConnectionOptions) {
           if (liveRef.current === 'heart') {
             const reading = parseRealtime(frame);
             if (reading?.type === RealtimeType.HeartRate) {
-              if (reading.status === 'value') setLiveBpm(reading.value);
+              if (reading.status === 'value') recordBpm(reading.value);
               else if (reading.status === 'error') {
+                heartSamples.current = null;
                 toast.show(`Perangkat menolak pengukuran (kode ${reading.errorCode}). Pastikan terpasang di pergelangan.`);
                 void stopMeasure();
               }
@@ -624,6 +653,7 @@ export function useDeviceConnection(options: DeviceConnectionOptions) {
           if (frame.cmd === Cmd.RealtimeStop && liveRef.current) {
             if (measureTimer.current) clearTimeout(measureTimer.current);
             measureTimer.current = null;
+            if (liveRef.current === 'heart') saveHeartResult();
             setLiveState(null);
           }
         });
@@ -650,8 +680,9 @@ export function useDeviceConnection(options: DeviceConnectionOptions) {
           if (packet[0] !== VeepooOpcode.Origin && packet[0] !== VeepooOpcode.Sleep) addLog(`<- ${toHex(packet)}`);
           if (liveRef.current === 'heart') {
             const reading = parseVeepooLiveHeartRate(packet);
-            if (reading?.status === 'value') setLiveBpm(reading.bpm);
+            if (reading?.status === 'value') recordBpm(reading.bpm);
             else if (reading?.status === 'notWorn') {
+              heartSamples.current = null;
               toast.show('Band belum terpasang di pergelangan. Pasang rapat lalu coba lagi.');
               void stopMeasure();
             }
@@ -680,7 +711,7 @@ export function useDeviceConnection(options: DeviceConnectionOptions) {
           const reading = parseYcbtLiveReading(frame);
           if (!reading) return;
           if (reading.kind === 'heart' && kind === 'heart') {
-            setLiveBpm(reading.value);
+            recordBpm(reading.value);
           } else if (reading.kind === 'spo2' && kind === 'spo2') {
             // Jangan berhenti di angka pertama: cincin baru menyimpan hasil ke
             // riwayat setelah ia sendiri mengirim "selesai" (04 0e), teramati
@@ -688,6 +719,7 @@ export function useDeviceConnection(options: DeviceConnectionOptions) {
             setLiveValue(reading.value);
           } else if (reading.kind === 'finished') {
             if (!reading.ok) {
+              heartSamples.current = null;
               toast.show('Cincin tidak mendapat hasil. Pakai cincin rapat di jari, tangan diam, lalu coba lagi.');
             }
             void stopMeasure();

@@ -4,12 +4,15 @@ import type { BandSession } from '../bands/types';
 import { mergeFetched, needsFetch, type CachedDay } from '../domain/dayCacheRules';
 import { HISTORY_DAYS, dateKeyOfOffset, daysByOffset, pruneDays } from '../domain/dayKey';
 import type { DaySnapshot } from '../domain/DaySnapshot';
+import { withManualHeart, type ManualHeartReading } from '../domain/manualHeart';
 import {
   clearDeviceCache,
   loadCachedDays,
+  loadHeartReadings,
   loadPressures,
   removeCachedDays,
   saveCachedDay,
+  saveHeartReadings,
   savePressures,
 } from '../storage/dayCache';
 import { syncDay } from '../sync/syncDay';
@@ -46,6 +49,10 @@ export function useDayData(options: {
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
   const [pressures, setPressures] = useState<PressureEstimate[]>([]);
 
+  // Hasil "Ukur sekarang" detak jantung; digabung ke data hari saat ditampilkan dan dikirim.
+  const [heartReadings, setHeartReadings] = useState<ManualHeartReading[]>([]);
+  const heartRef = useRef<ManualHeartReading[]>([]);
+
   const storeRef = useRef<Record<string, CachedDay>>({});
   const pressuresRef = useRef<PressureEstimate[]>([]);
   // Hari yang diambil dari perangkat pada sesi ini - hanya itu yang dikirim ke
@@ -67,7 +74,7 @@ export function useDayData(options: {
   // lebih dulu (lebih baru) tidak ditimpa oleh isi cache.
   useEffect(() => {
     void (async () => {
-      const [cachedDays, cachedPressures] = await Promise.all([loadCachedDays(), loadPressures()]);
+      const [cachedDays, cachedPressures, cachedHeart] = await Promise.all([loadCachedDays(), loadPressures(), loadHeartReadings()]);
       const merged = { ...storeRef.current };
       for (const [key, entry] of Object.entries(cachedDays)) {
         const foreign = adoptedDeviceRef.current !== null && entry.deviceId !== adoptedDeviceRef.current;
@@ -81,6 +88,9 @@ export function useDayData(options: {
         .map((p) => ({ systolic: p.systolic, diastolic: p.diastolic, takenAt: new Date(p.takenAt) }));
       pressuresRef.current = [...pressuresRef.current, ...restored].sort((a, b) => b.takenAt.getTime() - a.takenAt.getTime());
       setPressures(pressuresRef.current);
+      const knownHeart = new Set(heartRef.current.map((r) => r.takenAt));
+      heartRef.current = [...heartRef.current, ...cachedHeart.filter((r) => !knownHeart.has(r.takenAt))];
+      setHeartReadings(heartRef.current);
 
       const today = merged[dateKeyOfOffset(0)];
       setLastSyncedAt((current) => current ?? (today ? new Date(today.fetchedAt) : null));
@@ -154,6 +164,15 @@ export function useDayData(options: {
     void savePressures(toStored(pressuresRef.current));
   };
 
+  const addHeartReading = (reading: ManualHeartReading) => {
+    heartRef.current = [...heartRef.current, reading];
+    setHeartReadings(heartRef.current);
+    void saveHeartReadings(heartRef.current);
+    // Hari itu ikut dikirim ulang ke EpicSehat walau belum diambil lagi pada sesi ini.
+    const key = dateKeyOfOffset(0, new Date(reading.takenAt));
+    if (storeRef.current[key]) sessionKeys.current.add(key);
+  };
+
   /**
    * Perangkat `deviceId` baru tersambung. Data cache milik perangkat lain (mis.
    * pengguna memasangkan perangkat baru tanpa melupakan yang lama) dibuang -
@@ -161,6 +180,11 @@ export function useDayData(options: {
    */
   const adoptDevice = (deviceId: string) => {
     adoptedDeviceRef.current = deviceId;
+    if (heartRef.current.some((r) => r.deviceId !== deviceId)) {
+      heartRef.current = heartRef.current.filter((r) => r.deviceId === deviceId);
+      setHeartReadings(heartRef.current);
+      void saveHeartReadings(heartRef.current);
+    }
     const foreign = Object.entries(storeRef.current).filter(([, entry]) => entry.deviceId !== deviceId);
     if (foreign.length === 0) return;
     const next = { ...storeRef.current };
@@ -179,6 +203,8 @@ export function useDayData(options: {
     sessionKeys.current.clear();
     pressuresRef.current = [];
     setPressures([]);
+    heartRef.current = [];
+    setHeartReadings([]);
     setLastSyncedAt(null);
     setDayOffset(0);
     setWeekProgress(null);
@@ -187,7 +213,9 @@ export function useDayData(options: {
 
   return {
     days: daysByOffset(
-      Object.fromEntries(Object.entries(store).map(([key, entry]) => [key, entry.snapshot])) as Record<string, DaySnapshot>,
+      Object.fromEntries(
+        Object.entries(store).map(([key, entry]) => [key, withManualHeart(entry.snapshot, heartReadings)]),
+      ) as Record<string, DaySnapshot>,
     ),
     /** Cache sudah dibaca; sebelum ini `days` kosong walau ada data tersimpan. */
     hydrated,
@@ -202,13 +230,14 @@ export function useDayData(options: {
     selectDay,
     loadWeek,
     addPressure,
+    addHeartReading,
     adoptDevice,
     clearAll,
     /** Hari yang diambil dari perangkat pada sesi ini, untuk dikirim ke EpicSehat. */
     getSnapshots: () =>
       Object.entries(storeRef.current)
         .filter(([key]) => sessionKeys.current.has(key))
-        .map(([, entry]) => entry.snapshot),
+        .map(([, entry]) => withManualHeart(entry.snapshot, heartRef.current)),
     getPressures: () => pressuresRef.current,
   };
 }
