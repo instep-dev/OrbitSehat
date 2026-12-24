@@ -1,13 +1,20 @@
 import notifee, { EventType, type Event } from '@notifee/react-native';
 import { getInitialNotification, getMessaging, onNotificationOpenedApp } from '@react-native-firebase/messaging';
 
-import { requestOpenMessages } from './openSignal';
+import { isReminderId } from '../domain/goalReminders';
+import { requestOpenMessages, requestOpenReminder } from './openSignal';
 
 /** Penanda pada notifikasi yang ditampilkan sendiri (push yang tiba selagi aplikasi terbuka). */
 export const OPEN_MESSAGES_DATA = { open: 'messages' };
 
 const isMessagePress = ({ type, detail }: Event) =>
   type === EventType.PRESS && detail.notification?.data?.open === OPEN_MESSAGES_DATA.open;
+
+/** Ketukan pada pengingat target membuka kartu pop-up-nya. */
+function openReminder({ type, detail }: Event): void {
+  const id = detail.notification?.id;
+  if (type === EventType.PRESS && id && isReminderId(id)) requestOpenReminder(id);
+}
 
 /**
  * Ketukan pada notifikasi membuka "Pesan dari klinik". Dipanggil sekali dari
@@ -26,14 +33,18 @@ export function registerPushOpenHandlers(): void {
     .catch(ignore);
 
   notifee.onForegroundEvent((event) => {
+    openReminder(event);
     if (isMessagePress(event)) requestOpenMessages();
   });
   notifee.onBackgroundEvent(async (event) => {
+    openReminder(event);
     if (isMessagePress(event)) requestOpenMessages();
   });
   notifee
     .getInitialNotification()
     .then((initial) => {
+      const id = initial?.notification.id;
+      if (id && isReminderId(id)) requestOpenReminder(id);
       if (initial?.notification.data?.open === OPEN_MESSAGES_DATA.open) requestOpenMessages();
     })
     .catch(ignore);

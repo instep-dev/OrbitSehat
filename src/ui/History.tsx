@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Icon } from './components';
 import { MetricDetail, type MetricDetailProps } from './MetricDetail';
 import { METRICS, type MetricKey } from './metrics';
 import { colors, type Tone } from './theme';
@@ -46,7 +47,7 @@ export function HistoryScreen(props: Omit<MetricDetailProps, 'metric' | 'onBack'
           <View key={rowIndex} style={styles.row}>
             {row.map((option) => {
               const active = option.key === metric;
-              const { tone } = METRICS[option.key];
+              const { tone, icon } = METRICS[option.key];
               return (
                 <Pressable
                   key={option.key}
@@ -55,6 +56,7 @@ export function HistoryScreen(props: Omit<MetricDetailProps, 'metric' | 'onBack'
                   accessibilityState={{ selected: active }}
                   style={[styles.button, { backgroundImage: active ? activeGradient(tone) : tone.gradient, borderColor: active ? tone.accent : colors.border }]}
                 >
+                  <Icon name={icon} size={16} color={active ? '#ffffff' : tone.accent} />
                   <Text style={[styles.buttonText, { color: active ? '#ffffff' : colors.muted }]} numberOfLines={2}>
                     {/* Label dua kata dipecah jadi dua baris, supaya ukuran hurufnya bisa sama di semua tombol. */}
                     {option.label.replace(' ', '\n')}
@@ -77,12 +79,16 @@ const styles = StyleSheet.create({
   // flex:1 pada tiga tombol membuat lebarnya sama.
   button: {
     flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 8,
+    gap: 5,
+    minHeight: 46,
+    paddingVertical: 6,
     paddingHorizontal: 4,
     borderRadius: 14,
     borderWidth: 2,
   },
-  buttonText: { fontSize: 13, lineHeight: 17, letterSpacing: -0.08, fontFamily: inter.bold, textAlign: 'center' },
+  // flexShrink: label yang panjang menyusut, bukan mendorong ikon keluar tombol.
+  buttonText: { flexShrink: 1, fontSize: 11.5, lineHeight: 15, letterSpacing: -0.08, fontFamily: inter.bold },
 });

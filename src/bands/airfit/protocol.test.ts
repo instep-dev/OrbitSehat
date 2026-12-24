@@ -136,6 +136,19 @@ describe('perkiraan tekanan darah', () => {
   });
 });
 
+describe('paket tekanan darah nyata dari Air Fit Helio (2026-12-24)', () => {
+  const parse = (hex: string) => parseBloodPressure(parseFrame(fromHex(hex))!);
+
+  it('sebelum hasil keluar masih mengukur', () => {
+    expect(parse('69 02 00 00 00 00 b1 03 00 00 00 00 00 00 00 1f')).toEqual({ status: 'measuring' });
+  });
+
+  it('membaca sistolik dan diastolik dari byte 4 dan 5', () => {
+    expect(parse('69 02 00 43 76 4b 7d 03 00 00 00 00 00 00 00 ef')).toEqual({ status: 'value', systolic: 118, diastolic: 75 });
+    expect(parse('69 02 00 42 76 4f 74 03 00 00 00 00 00 00 00 e9')).toEqual({ status: 'value', systolic: 118, diastolic: 79 });
+  });
+});
+
 describe('penanda tidak ada data', () => {
   it('byte 1 = ff', () => {
     expect(isNoData(frame('43 ff 00 00 00 00 00 00 00 00 00 00 00 00 00 42'))).toBe(true);

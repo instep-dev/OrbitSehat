@@ -60,6 +60,21 @@ export async function loadDevice(): Promise<StoredDevice | null> {
 
 const AUTO_MEASURE_DEFAULTS_KEY = 'orbitsehat_auto_measure_defaults_applied';
 
+const PRESSURE_SLOT_KEY = 'orbitsehat_pressure_slot';
+
+/** Rentang pengukuran tekanan darah terjadwal yang terakhir berhasil (lihat domain/scheduledPressure.ts). */
+export async function loadPressureSlot(): Promise<string | null> {
+  try {
+    return await AsyncStorage.getItem(PRESSURE_SLOT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export async function savePressureSlot(slot: string): Promise<void> {
+  await AsyncStorage.setItem(PRESSURE_SLOT_KEY, slot);
+}
+
 async function loadAutoMeasureDefaultsApplied(): Promise<string[]> {
   const raw = await AsyncStorage.getItem(AUTO_MEASURE_DEFAULTS_KEY);
   if (!raw) return [];

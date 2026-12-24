@@ -1,14 +1,19 @@
 import { ApiError, getStatus, uploadDay, type SyncIntervals } from '../api/client';
 import { clearSession, loadSession } from '../api/sessionStore';
+import { measureAirfitPressure } from '../bands/airfit/measure';
+import type { AirfitBandClient } from '../bands/airfit/transport';
 import { getAdapter } from '../bands/registry';
 import type { BandSession } from '../bands/types';
-import { abortConnection, isDeviceBusy } from '../ble/core';
+import { abortConnection, isDeviceBusy, releaseIdleConnection } from '../ble/core';
 import { dateKeyOfOffset } from '../domain/dayKey';
 import { withManualHeart } from '../domain/manualHeart';
-import { loadHeartReadings, saveCachedDay } from '../storage/dayCache';
+import { dayEndMs } from '../domain/dayCacheRules';
+import { REMINDER_HOURS } from '../domain/goalReminders';
+import { pressureSlot } from '../domain/scheduledPressure';
+import { appendPressure, loadCachedDays, loadHeartReadings, loadPressures, saveCachedDay } from '../storage/dayCache';
 import { buildSyncPayload, type SyncTierFlags } from '../sync/payload';
 import { syncDay } from '../sync/syncDay';
-import { loadDevice, loadLastSyncedAt, saveLastSyncedAt, saveSyncIntervalMinutes, type SyncTier } from '../storage/appState';
+import { loadDevice, loadLastSyncedAt, loadPressureSlot, savePressureSlot, saveLastSyncedAt, saveSyncIntervalMinutes, type SyncTier } from '../storage/appState';
 
 const TIERS: SyncTier[] = ['fast', 'standard', 'daily'];
 const INTERVAL_FIELD: Record<SyncTier, keyof SyncIntervals> = {
@@ -49,8 +54,10 @@ function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promi
  * bergantung pada state React sama sekali: sesi dari expo-secure-store,
  * perangkat dan jadwal dari AsyncStorage (src/storage/appState.ts).
  *
- * Perkiraan tekanan darah TIDAK disertakan di sini - itu hanya ada selagi
- * aplikasi terbuka dan sudah langsung dikirim saat diukur (lihat App.tsx).
+ * Pada jam terjadwal (lihat domain/scheduledPressure.ts) sekaligus mengukur
+ * tekanan darah - hanya AirFit Helio, satu-satunya yang jalurnya sudah diuji.
+ * Perkiraan yang tersimpan ikut dikirim; server menambahkannya (yang sudah ada
+ * dilewati), jadi hasil yang gagal terkirim menyusul di putaran berikutnya.
  */
 export async function runBackgroundSyncOnce(force = false): Promise<BackgroundSyncOutcome> {
   const session = await loadSession();
@@ -82,10 +89,13 @@ export async function runBackgroundSyncOnce(force = false): Promise<BackgroundSy
       dueTiers[tier] = now >= dueAt;
     }
   }
-  if (!dueTiers.fast && !dueTiers.standard && !dueTiers.daily) return { kind: 'skipped', reason: 'not-due' };
-
   const device = await loadDevice();
+  const slot = pressureSlot(new Date());
+  const pressureDue = device?.bandType === 'airfit' && slot !== null && (await loadPressureSlot()) !== slot;
+  if (!dueTiers.fast && !dueTiers.standard && !dueTiers.daily && !pressureDue) return { kind: 'skipped', reason: 'not-due' };
+
   if (!device) return { kind: 'skipped', reason: 'no-device' };
+  if (pressureDue && isDeviceBusy(device.id)) await releaseIdleConnection(device.id);
   // Layar yang sedang dibuka pengguna sudah memegang koneksi ke perangkat ini
   // (mis. sedang mengambil riwayat atau mengukur langsung) - jangan rebut,
   // cukup coba lagi pada putaran berikutnya.
@@ -107,13 +117,31 @@ export async function runBackgroundSyncOnce(force = false): Promise<BackgroundSy
       throw error;
     }
 
+    if (pressureDue) {
+      // Gagal mengukur tidak boleh menggagalkan sinkron; dicoba lagi di putaran berikutnya.
+      const reading = await measureAirfitPressure(bandSession.raw as AirfitBandClient).catch(() => null);
+      if (reading) {
+        await appendPressure({ ...reading, takenAt: Date.now() });
+        await savePressureSlot(slot);
+        dueTiers.standard = true;
+      }
+    }
+
     const utcOffsetMinutes = -new Date().getTimezoneOffset();
     // Dekat tengah malam: ikut sertakan kemarin, supaya malam yang baru saja
     // berakhir tidak menunggu putaran berikutnya untuk terkirim.
-    const offsets = new Date().getHours() === 0 ? [0, 1] : [0];
+    // Lewat tengah malam, kemarin juga diambil ulang sampai datanya final,
+    // supaya pengingat pagi (target langkah) memakai angka sehari penuh.
+    const yesterdayKey = dateKeyOfOffset(1);
+    const cachedYesterday = (await loadCachedDays())[yesterdayKey];
+    const hour = new Date().getHours();
+    const yesterdayPartial = hour < REMINDER_HOURS.steps && (cachedYesterday?.fetchedAt ?? 0) < dayEndMs(yesterdayKey);
+    const offsets = hour === 0 || yesterdayPartial ? [0, 1] : [0];
 
     // Server mengganti detak jantung sehari penuh, jadi hasil ukur manual harus ikut dikirim lagi.
     const manualHeart = (await loadHeartReadings()).filter((r) => r.deviceId === device.id);
+
+    const pressures = (await loadPressures()).map((p) => ({ ...p, takenAt: new Date(p.takenAt) }));
 
     let samplesSaved = 0;
     for (const offset of offsets) {
@@ -121,7 +149,7 @@ export async function runBackgroundSyncOnce(force = false): Promise<BackgroundSy
       // Salin juga ke cache 7 hari (tidak pernah melempar galat), supaya data ini
       // sudah ada saat aplikasi dibuka berikutnya walau perangkat belum tersambung.
       await saveCachedDay(dateKeyOfOffset(offset), { snapshot, fetchedAt: Date.now(), deviceId: device.id });
-      const payload = buildSyncPayload(withManualHeart(snapshot, manualHeart), device, [], utcOffsetMinutes, dueTiers);
+      const payload = buildSyncPayload(withManualHeart(snapshot, manualHeart), device, pressures, utcOffsetMinutes, dueTiers);
       if (payload) {
         const result = await uploadDay(session.accessToken, payload);
         samplesSaved += result.samplesSaved;

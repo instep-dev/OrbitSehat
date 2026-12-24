@@ -118,6 +118,12 @@ export async function savePressures(pressures: StoredPressure[]): Promise<void> 
   }
 }
 
+/** Tambah satu hasil ke yang tersimpan: aplikasi dan sinkron latar sama-sama menulis, jadi tidak boleh menimpa. */
+export async function appendPressure(reading: StoredPressure): Promise<void> {
+  const stored = await loadPressures();
+  await savePressures([reading, ...stored.filter((item) => item.takenAt !== reading.takenAt)]);
+}
+
 export async function loadPressures(nowMs: number = Date.now()): Promise<StoredPressure[]> {
   try {
     const raw = await AsyncStorage.getItem(PRESSURES_KEY);

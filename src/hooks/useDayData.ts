@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { AppState } from 'react-native';
 
 import type { BandSession } from '../bands/types';
 import { mergeFetched, needsFetch, type CachedDay } from '../domain/dayCacheRules';
@@ -13,7 +14,7 @@ import {
   removeCachedDays,
   saveCachedDay,
   saveHeartReadings,
-  savePressures,
+  appendPressure,
 } from '../storage/dayCache';
 import { syncDay } from '../sync/syncDay';
 import type { LiveMeasurement, PressureEstimate } from '../ui/Dashboard';
@@ -98,6 +99,24 @@ export function useDayData(options: {
     })();
   }, []);
 
+  // Hasil pengukuran terjadwal ditulis sinkron latar langsung ke penyimpanan;
+  // ambil saat aplikasi kembali ke layar supaya ikut tampil.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      void loadPressures().then((stored) => {
+        const known = new Set(pressuresRef.current.map((p) => p.takenAt.getTime()));
+        const added = stored
+          .filter((p) => !known.has(p.takenAt))
+          .map((p) => ({ systolic: p.systolic, diastolic: p.diastolic, takenAt: new Date(p.takenAt) }));
+        if (added.length === 0) return;
+        pressuresRef.current = [...pressuresRef.current, ...added].sort((a, b) => b.takenAt.getTime() - a.takenAt.getTime());
+        setPressures(pressuresRef.current);
+      });
+    });
+    return () => subscription.remove();
+  }, []);
+
   const storeDay = (key: string, snapshot: DaySnapshot, deviceId: string) => {
     const merged = mergeFetched(storeRef.current[key], { snapshot, fetchedAt: Date.now(), deviceId });
     applyStore(pruneDays({ ...storeRef.current, [key]: merged }));
@@ -161,7 +180,7 @@ export function useDayData(options: {
   const addPressure = (estimate: PressureEstimate) => {
     pressuresRef.current = [estimate, ...pressuresRef.current];
     setPressures(pressuresRef.current);
-    void savePressures(toStored(pressuresRef.current));
+    void appendPressure(toStored([estimate])[0]);
   };
 
   const addHeartReading = (reading: ManualHeartReading) => {

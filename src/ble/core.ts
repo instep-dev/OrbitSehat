@@ -103,6 +103,19 @@ export function isDeviceBusy(deviceId: string): boolean {
   return activeConnectionId === deviceId;
 }
 
+type ConnectionReleaser = (deviceId: string) => Promise<void>;
+let releaser: ConnectionReleaser | null = null;
+
+/** Layar yang memegang koneksi mendaftarkan cara melepasnya bila sedang menganggur. */
+export function setConnectionReleaser(next: ConnectionReleaser | null): void {
+  releaser = next;
+}
+
+/** Minta koneksi yang menganggur dilepas (pengukuran terjadwal selagi aplikasi di latar). */
+export async function releaseIdleConnection(deviceId: string): Promise<void> {
+  await releaser?.(deviceId);
+}
+
 /**
  * Batas waktu membuka koneksi BLE (opsi `timeout` connectToDevice). Tanpa ini
  * connectToDevice bisa menggantung lama saat perangkat di luar jangkauan,

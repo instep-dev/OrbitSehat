@@ -16,15 +16,14 @@ export interface RemoteConfig {
 export const REMOTE_CONFIG_PATH = 'api/v1/orbita/config';
 
 /**
- * Nilai bawaan. Hanya alamat situs epicSehat yang sudah pasti ada; Privacy
- * Policy, Term of Use, dan email ulasan SENGAJA kosong sampai admin
- * mengisinya - lebih baik menu menampilkan "belum tersedia" daripada
+ * Nilai bawaan. Hanya alamat di situs epicSehat yang diisi; email ulasan
+ * SENGAJA kosong sampai admin mengisinya - lebih baik menu menampilkan "belum tersedia" daripada
  * membuka alamat yang ditebak.
  */
 export const DEFAULT_REMOTE_CONFIG: RemoteConfig = {
-  helpUrl: 'https://epicsehat.com',
-  privacyUrl: 'https://epicsehat.com/orbita/privacy',
-  termsUrl: 'https://epicsehat.com/orbita/terms',
+  helpUrl: 'https://epicsehat.com/orbit-faq',
+  privacyUrl: 'https://epicsehat.com/orbit-privacy-policy',
+  termsUrl: 'https://epicsehat.com/orbit-terms-conditions',
   feedbackEmail: null,
   notes: [],
 };

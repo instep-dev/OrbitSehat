@@ -12,7 +12,7 @@ export interface PressureReading {
 export interface SyncPayload {
   date: string;
   utcOffsetMinutes: number;
-  device: { id: string; name?: string };
+  device: { id: string; name?: string; type?: string };
   summary?: { steps: number; distanceM: number; caloriesKcal: number };
   steps: { minuteOfDay: number; steps: number; distanceM: number; caloriesKcal: number }[];
   heartRate: { minuteOfDay: number; value: number }[];
@@ -65,7 +65,7 @@ const ALL_TIERS: SyncTierFlags = { fast: true, standard: true, daily: true };
  */
 export function buildSyncPayload(
   snapshot: DaySnapshot,
-  device: { id: string; name: string },
+  device: { id: string; name: string; bandType?: string },
   pressures: PressureReading[],
   utcOffsetMinutes: number,
   tiers: SyncTierFlags = ALL_TIERS,
@@ -132,7 +132,11 @@ export function buildSyncPayload(
   const payload: SyncPayload = {
     date: snapshot.date,
     utcOffsetMinutes,
-    device: { id: device.id.slice(0, 64), ...(device.name ? { name: device.name.slice(0, 64) } : {}) },
+    device: {
+      id: device.id.slice(0, 64),
+      ...(device.name ? { name: device.name.slice(0, 64) } : {}),
+      ...(device.bandType ? { type: device.bandType } : {}),
+    },
     ...(summary ? { summary } : {}),
     steps,
     heartRate: tiers.fast ? points(snapshot.heartRate, 20, 250).slice(0, 1440) : [],

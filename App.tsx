@@ -1,6 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import {
+  AppState,
   Alert,
   BackHandler,
   Linking,
@@ -14,6 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
+import type { BandType } from './src/bands/types';
 import type { AutoMeasureItem } from './src/bands/veepoo';
 import type { BandSession } from './src/bands/types';
 import { useDayData } from './src/hooks/useDayData';
@@ -28,6 +30,10 @@ import { useSplashGate } from './src/hooks/useSplashGate';
 import { useSyncBadge } from './src/hooks/useSyncBadge';
 import { useToast } from './src/hooks/useToast';
 import { registerBackgroundSyncTask } from './src/background/task';
+import { refreshGoalReminders, requestReminderPermission } from './src/reminders/goalReminders';
+import { useReminderPopup } from './src/hooks/useReminderPopup';
+import { dateKeyOfOffset } from './src/domain/dayKey';
+import { ReminderPopup } from './src/ui/ReminderPopup';
 import { requestBluetoothPermissions } from './src/ble/core';
 import { buildFeedbackMailto } from './src/config/feedback';
 import type { UserProfile } from './src/domain/profileRules';
@@ -72,7 +78,7 @@ export default function App() {
   // Ref yang dipakai bersama beberapa hook (dibuat di sini supaya hook tidak saling bergantung).
   const clientRef = useRef<BandSession | null>(null);
   const liveRef = useRef<LiveMeasurement>(null);
-  const deviceRef = useRef<{ id: string; name: string } | null>(null);
+  const deviceRef = useRef<{ id: string; name: string; bandType?: BandType } | null>(null);
 
   const account = useEpicSehatAccount({
     // Dibaca saat pengiriman (bukan disalin), jadi selalu data terbaru.
@@ -119,6 +125,48 @@ export default function App() {
   useEffect(() => {
     void registerBackgroundSyncTask();
   }, []);
+
+  // Pengingat target: izin diminta sekali per pembukaan setelah onboarding
+  // (saklarnya menyala sejak awal); jadwal disusun ulang tiap data, target, atau
+  // saklar berubah, dan saat aplikasi kembali ke depan (hari bisa sudah berganti).
+  const remindersReady = settings.loaded && settings.profile.onboardingDone && dayData.hydrated;
+  const anyReminder = settings.reminders.steps || settings.reminders.sleep;
+  useEffect(() => {
+    if (remindersReady && anyReminder) void requestReminderPermission();
+  }, [remindersReady, anyReminder]);
+  useEffect(() => {
+    if (!remindersReady) return;
+    // Ditunda sebentar: penyimpanan selesai ditulis, dan perubahan beruntun cukup sekali.
+    const timer = setTimeout(() => void refreshGoalReminders(), 1500);
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refreshGoalReminders();
+    });
+    return () => {
+      clearTimeout(timer);
+      subscription.remove();
+    };
+  }, [remindersReady, dayData.days, settings.goals, settings.reminders]);
+
+  const reminderPopup = useReminderPopup({
+    ready: remindersReady,
+    onHome: screen?.name === 'tabs',
+    goals: settings.goals,
+    prefs: settings.reminders,
+    days: dayData.days,
+    canFetch: connection.phase === 'connected' && !dayData.syncing,
+    fetchYesterday: () => void dayData.loadDays([1], false, false),
+  });
+  // Tidak menimpa onboarding atau pemasangan perangkat; ketukan menunggu sampai selesai.
+  const popup = screen && screen.name !== 'onboarding' && screen.name !== 'pair' ? reminderPopup.content : null;
+  // Halaman detail hanya punya tampilan Hari Ini dan Kemarin.
+  const popupDayOffset = popup ? [0, 1].find((offset) => dateKeyOfOffset(offset) === popup.dataDateKey) : undefined;
+  const openPopupDetail = () => {
+    if (!popup || popupDayOffset === undefined) return;
+    reminderPopup.close();
+    dayData.setDayOffset(popupDayOffset);
+    void dayData.loadDays([popupDayOffset], false, false);
+    setScreen({ name: 'detail', metric: popup.kind === 'steps' ? 'activity' : 'sleep' });
+  };
 
   // Layar awal: onboarding bila belum selesai; selain itu, belum ada perangkat tersimpan
   // -> pasangkan, atau langsung ke tab (tersambung otomatis di latar, lihat useDeviceConnection).
@@ -377,6 +425,9 @@ export default function App() {
           goals={settings.goals}
           onUpdateProfile={(changes) => void settings.updateProfile(changes)}
           onUpdateGoals={(changes) => void settings.updateGoals(changes)}
+          reminders={settings.reminders}
+          onUpdateReminders={(changes) => void settings.updateReminders(changes)}
+          requestReminderPermission={requestReminderPermission}
           onOpenHealthMonitor={() => setScreen({ name: 'healthMonitor' })}
           permissions={permissions}
           onClearCache={confirmClearCache}
@@ -565,6 +616,13 @@ export default function App() {
         <StatusBar style="dark" />
         <ToastHost toast={toast.toast} top={TOP_INSET + 8} onDismiss={toast.clear} />
         {renderScreen()}
+        {popup ? (
+          <ReminderPopup
+            content={popup}
+            onDetail={popupDayOffset === undefined ? undefined : openPopupDetail}
+            onClose={reminderPopup.close}
+          />
+        ) : null}
       </SafeAreaView>
     </SafeAreaProvider>
   );

@@ -24,3 +24,27 @@ export function onOpenMessagesRequest(listener: () => void): () => void {
     listeners.delete(listener);
   };
 }
+
+// Ketukan pada notifikasi pengingat target; id-nya disimpan sampai UI siap.
+let pendingReminder: string | null = null;
+const reminderListeners = new Set<(id: string) => void>();
+
+export function requestOpenReminder(id: string): void {
+  if (reminderListeners.size === 0) {
+    pendingReminder = id;
+    return;
+  }
+  reminderListeners.forEach((listener) => listener(id));
+}
+
+export function onOpenReminderRequest(listener: (id: string) => void): () => void {
+  reminderListeners.add(listener);
+  if (pendingReminder !== null) {
+    const id = pendingReminder;
+    pendingReminder = null;
+    listener(id);
+  }
+  return () => {
+    reminderListeners.delete(listener);
+  };
+}

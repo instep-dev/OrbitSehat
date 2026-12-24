@@ -1,6 +1,7 @@
 import * as BackgroundTask from 'expo-background-task';
 import * as TaskManager from 'expo-task-manager';
 
+import { refreshGoalReminders } from '../reminders/goalReminders';
 import { runBackgroundSyncOnce } from './sync';
 
 export const BACKGROUND_SYNC_TASK = 'orbitsehat-background-sync';
@@ -30,6 +31,8 @@ TaskManager.defineTask(BACKGROUND_SYNC_TASK, async () => {
     // punya UI untuk ditampilkan, jadi ini satu-satunya cara memeriksa
     // kenapa suatu putaran berhasil, dilewati, atau gagal.
     console.log('[orbitsehat-background-sync]', JSON.stringify(outcome));
+    // Juga saat sinkron dilewati: jadwal 7 hari ke depan tetap digeser maju.
+    await refreshGoalReminders();
     return outcome.kind === 'error' ? BackgroundTask.BackgroundTaskResult.Failed : BackgroundTask.BackgroundTaskResult.Success;
   } catch (error) {
     console.log('[orbitsehat-background-sync] threw', error instanceof Error ? error.message : String(error));

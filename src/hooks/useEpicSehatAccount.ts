@@ -13,7 +13,7 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 /** Apa yang akan dikirim ke EpicSehat; dibaca saat pengiriman, bukan disalin, supaya selalu yang terbaru. */
 export interface UploadSource {
   snapshots: DaySnapshot[];
-  device: { id: string; name: string } | null;
+  device: { id: string; name: string; bandType?: string } | null;
   pressures: PressureEstimate[];
 }
 

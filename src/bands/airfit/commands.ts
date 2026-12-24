@@ -79,9 +79,10 @@ export type BloodPressureReading =
 
 /**
  * Perkiraan tekanan darah (sensor optik, tanpa manset): [4] sistolik, [5] diastolik.
- * Offset ini diambil dari referensi OpenH59 dan BELUM dicocokkan dengan paket
- * rekaman dari perangkat sendiri. Nilainya hanya referensi non-diagnosis, bukan
- * pengukuran medis.
+ * [3] detak jantung. Offset dicocokkan dengan paket nyata Air Fit Helio
+ * (2026-12-24, tools/probe_bp.py): angka muncul ~25 detik setelah mulai. Belum
+ * dibandingkan dengan tensimeter manset; nilainya hanya referensi
+ * non-diagnosis, bukan pengukuran medis.
  */
 export function parseBloodPressure(frame: Frame): BloodPressureReading | null {
   if (frame.cmd !== Cmd.RealtimeStart || frame.failed || frame.bytes[1] !== RealtimeType.BloodPressure) return null;

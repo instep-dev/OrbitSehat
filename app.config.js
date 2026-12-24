@@ -112,8 +112,9 @@ module.exports = {
       [
         'expo-build-properties',
         {
-          // Firebase di iOS wajib framework statis.
-          ios: { useFrameworks: 'static' },
+          // @react-native-firebase 27 (SPM) di iOS wajib framework dinamis;
+          // dengan 'static', pod install gagal.
+          ios: { useFrameworks: 'dynamic' },
           android: {
             extraProguardRules:
               '-keep class * extends androidx.room.RoomDatabase\n-keep class androidx.work.impl.WorkDatabase_Impl { *; }\n-keepclassmembers class * extends androidx.room.RoomDatabase {\n    public <init>();\n}\n-keep class androidx.work.impl.** { *; }\n-dontwarn androidx.work.**',

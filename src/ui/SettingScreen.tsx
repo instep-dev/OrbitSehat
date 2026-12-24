@@ -4,11 +4,12 @@ import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-nat
 import type { BandType } from '../bands/types';
 import type { RemoteConfig } from '../config/remoteConfig';
 import type { Battery } from '../domain/Battery';
+import type { ReminderPrefs } from '../domain/goalReminders';
 import { type Goals } from '../domain/goalsRules';
 import { defaultStepLengthCm, type Gender, type UserProfile } from '../domain/profileRules';
 import type { PermissionState, PermissionStatuses } from '../permissions';
 import { Button, Icon, PlaceholderNote } from './components';
-import { ChoiceDialog, NumberFieldsDialog } from './SettingEditors';
+import { ChoiceDialog, NumberFieldsDialog, ReminderDialog } from './SettingEditors';
 import { MenuRow, SettingCard } from './settingParts';
 import {
   DEFAULT_STEP_LEVEL_TEXTS,
@@ -24,7 +25,7 @@ import { SCORE_COLORS } from './scores';
 import { brand, colors, tones } from './theme';
 import { inter } from './typography';
 
-type Editing = null | 'gender' | ProfileFieldKey | 'stepLevels' | 'sleep';
+type Editing = null | 'gender' | ProfileFieldKey | 'stepLevels' | 'sleep' | 'reminders';
 
 const PROFILE_FIELDS: { key: ProfileFieldKey; title: string; label: string; icon: Parameters<typeof MenuRow>[0]['icon'] }[] = [
   { key: 'birthYear', title: 'Tahun lahir', label: 'Tahun lahir', icon: 'cake-variant-outline' },
@@ -60,6 +61,9 @@ export interface SettingScreenProps {
   goals: Goals;
   onUpdateProfile: (changes: Partial<UserProfile>) => void;
   onUpdateGoals: (changes: Partial<Goals>) => void;
+  reminders: ReminderPrefs;
+  onUpdateReminders: (changes: Partial<ReminderPrefs>) => void;
+  requestReminderPermission: () => Promise<boolean>;
   // Health Monitor
   onOpenHealthMonitor: () => void;
   // Sistem
@@ -114,6 +118,7 @@ export function SettingScreen(props: SettingScreenProps) {
           onPress={() => setEditing('stepLevels')}
         />
         <MenuRow icon="sleep" title="Target tidur" value={formatSleepGoal(goals)} onPress={() => setEditing('sleep')} />
+        <MenuRow icon="bell-ring-outline" title="Atur Notifikasi" onPress={() => setEditing('reminders')} />
       </SettingCard>
 
       <SettingCard title="Health Monitor">
@@ -143,7 +148,7 @@ export function SettingScreen(props: SettingScreenProps) {
         />
         <MenuRow
           icon="help-circle-outline"
-          title="Bantuan"
+          title="FAQ / Bantuan"
           value={props.remote.helpUrl ? undefined : 'Belum tersedia'}
           disabled={!props.remote.helpUrl}
           onPress={props.onOpenHelp}
@@ -177,7 +182,7 @@ export function SettingScreen(props: SettingScreenProps) {
         />
       ) : null}
 
-      {editing !== null && editing !== 'gender' && editing !== 'stepLevels' && editing !== 'sleep' ? (
+      {editing !== null && editing !== 'gender' && editing !== 'stepLevels' && editing !== 'sleep' && editing !== 'reminders' ? (
         <NumberFieldsDialog
           key={editing}
           title={PROFILE_FIELDS.find((field) => field.key === editing)?.title ?? ''}
@@ -232,6 +237,16 @@ export function SettingScreen(props: SettingScreenProps) {
             label: 'Set Rekomendasi',
             compute: () => Object.fromEntries(DEFAULT_STEP_LEVEL_TEXTS.map((text, index) => [String(index), text])),
           }}
+        />
+      ) : null}
+
+      {editing === 'reminders' ? (
+        <ReminderDialog
+          prefs={props.reminders}
+          permissionDenied={props.permissions.notifications === 'denied'}
+          requestPermission={props.requestReminderPermission}
+          onChange={props.onUpdateReminders}
+          onClose={close}
         />
       ) : null}
 

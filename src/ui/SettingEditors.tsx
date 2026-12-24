@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, Modal, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
+import type { ReminderKind, ReminderPrefs } from '../domain/goalReminders';
 import { Button } from './components';
 import { brand, colors, tones } from './theme';
 import { inter } from './typography';
@@ -18,6 +19,60 @@ function Dialog(props: { title: string; lead?: string; onCancel: () => void; chi
         </View>
       </View>
     </Modal>
+  );
+}
+
+const REMINDER_ROWS: { kind: ReminderKind; label: string }[] = [
+  { kind: 'steps', label: 'Target langkah' },
+  { kind: 'sleep', label: 'Target tidur' },
+];
+
+/**
+ * Saklar pengingat target; perubahan langsung disimpan. Menyalakan meminta izin
+ * notifikasi dulu; bila ditolak saklar tetap mati dan diberi jalan ke pengaturan.
+ */
+export function ReminderDialog(props: {
+  prefs: ReminderPrefs;
+  permissionDenied: boolean;
+  requestPermission: () => Promise<boolean>;
+  onChange: (changes: Partial<ReminderPrefs>) => void;
+  onClose: () => void;
+}) {
+  const [refused, setRefused] = useState(false);
+
+  const toggle = async (kind: ReminderKind, value: boolean) => {
+    if (value) {
+      const granted = await props.requestPermission();
+      setRefused(!granted);
+      if (!granted) return;
+    }
+    props.onChange({ [kind]: value });
+  };
+
+  return (
+    <Dialog title="Atur Notifikasi" lead="Ringkasan pencapaian dan pesan penyemangat harian." onCancel={props.onClose}>
+      {REMINDER_ROWS.map((row) => (
+        <View key={row.kind} style={styles.switchRow}>
+          <Text style={styles.switchLabel}>{row.label}</Text>
+          <Switch
+            value={props.prefs[row.kind]}
+            onValueChange={(value) => void toggle(row.kind, value)}
+            trackColor={{ true: brand.mint }}
+            thumbColor={props.prefs[row.kind] ? brand.navy : undefined}
+            accessibilityLabel={`Notifikasi ${row.label.toLowerCase()}`}
+            style={styles.switch}
+          />
+        </View>
+      ))}
+      {refused || props.permissionDenied ? (
+        <Pressable onPress={() => void Linking.openSettings()} hitSlop={8} style={styles.shortcut} accessibilityRole="button">
+          <Text style={styles.shortcutText}>Izin notifikasi belum aktif. Buka pengaturan</Text>
+        </Pressable>
+      ) : null}
+      <View style={styles.dialogClose}>
+        <Button label="Tutup" onPress={props.onClose} compact />
+      </View>
+    </Dialog>
   );
 }
 
@@ -130,6 +185,11 @@ export function ChoiceDialog<T extends string>(props: {
 }
 
 const styles = StyleSheet.create({
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 },
+  switchLabel: { flex: 1, fontSize: 14, fontFamily: inter.semibold, color: colors.ink, marginRight: 12 },
+  // Diperbesar lewat skala (Switch bawaan tidak bisa diatur lebarnya); margin memberi ruang untuk bagian yang membesar.
+  switch: { transform: [{ scale: 1.3 }], marginHorizontal: 8 },
+  dialogClose: { marginTop: 16 },
   overlay: { flex: 1, backgroundColor: 'rgba(16, 36, 62, 0.45)', justifyContent: 'center', padding: 24 },
   dialog: { backgroundColor: colors.surface, borderRadius: 22, padding: 20 },
   title: { fontSize: 18, letterSpacing: -0.15, fontFamily: inter.bold, color: brand.navy },

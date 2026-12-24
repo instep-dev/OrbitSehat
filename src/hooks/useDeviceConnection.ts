@@ -46,7 +46,7 @@ import {
 } from '../bands/ycbt';
 import { YcbtTransport } from '../bands/ycbt/transport';
 import { RwRingTransport } from '../bands/rwring/transport';
-import { isBluetoothOn, isDeviceBusy, requestBluetoothPermissions, startScan, stopScan, waitUntilDeviceFree } from '../ble/core';
+import { isBluetoothOn, isDeviceBusy, requestBluetoothPermissions, setConnectionReleaser, startScan, stopScan, waitUntilDeviceFree } from '../ble/core';
 import { APP_NAME } from '../branding';
 import type { Battery } from '../domain/Battery';
 import { medianBpm, type ManualHeartReading } from '../domain/manualHeart';
@@ -124,7 +124,7 @@ export interface DeviceConnectionOptions {
   liveRef: MutableRefObject<LiveMeasurement>;
   syncingRef: MutableRefObject<boolean>;
   /** Perangkat yang sedang tersambung; dibaca hook akun untuk mengirim data ke EpicSehat. */
-  deviceRef: MutableRefObject<{ id: string; name: string } | null>;
+  deviceRef: MutableRefObject<{ id: string; name: string; bandType?: BandType } | null>;
   toast: ToastApi;
   loadDays: (offsets: number[], force: boolean, showProgress: boolean) => Promise<void>;
   addPressure: (estimate: PressureEstimate) => void;
@@ -291,6 +291,24 @@ export function useDeviceConnection(options: DeviceConnectionOptions) {
       if (stored) setDeviceName((current) => current || stored.name);
     });
   }, []);
+
+  // Aplikasi di latar tetapi masih memegang koneksi: lepaskan bila menganggur,
+  // supaya pengukuran terjadwal bisa memakai perangkat. Tersambung lagi sendiri
+  // saat aplikasi kembali ke layar.
+  useEffect(() => {
+    setConnectionReleaser(async (deviceId) => {
+      const session = client.current;
+      if (AppState.currentState === 'active' || !session || session.deviceId !== deviceId) return;
+      if (syncingRef.current || liveRef.current || connectingRef.current) return;
+      client.current = null;
+      // Ditunggu sampai benar-benar putus, supaya tidak memutus koneksi berikutnya.
+      await session.close().catch(() => undefined);
+      resetToIdle('');
+    });
+    return () => setConnectionReleaser(null);
+    // syncingRef/liveRef adalah ref milik App, identitasnya tetap.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resetToIdle]);
 
   // Saat aplikasi dibuka, dan setiap kali kembali ke layar: sambung otomatis
   // ke perangkat yang terakhir dipakai, supaya pengguna tidak perlu memindai &
@@ -735,7 +753,7 @@ export function useDeviceConnection(options: DeviceConnectionOptions) {
           addLog(`<- ${head}${frame.crcOk ? '' : '  [CRC salah]'}`);
         });
       }
-      deviceRef.current = { id: found.id, name: found.name };
+      deviceRef.current = { id: found.id, name: found.name, bandType };
       // Dibaca layanan latar belakang (src/background/sync.ts) untuk menyambung
       // ulang sendiri tanpa memindai, termasuk saat aplikasi ini tidak terbuka.
       const stored: StoredDevice = { id: found.id, name: found.name, bandType };

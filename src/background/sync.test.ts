@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../api/client';
+import { dateKeyOfOffset } from '../domain/dayKey';
 
 const getStatus = vi.fn();
 const uploadDay = vi.fn();
@@ -14,6 +15,14 @@ const loadLastSyncedAt = vi.fn();
 const saveLastSyncedAt = vi.fn();
 const saveSyncIntervalMinutes = vi.fn();
 const saveCachedDay = vi.fn();
+const loadCachedDays = vi.fn();
+const loadPressureSlot = vi.fn();
+const savePressureSlot = vi.fn();
+const appendPressure = vi.fn();
+const loadPressures = vi.fn();
+const measureAirfitPressure = vi.fn();
+const releaseIdleConnection = vi.fn();
+vi.mock('../bands/airfit/measure', () => ({ measureAirfitPressure: (...args: unknown[]) => measureAirfitPressure(...args) }));
 
 vi.mock('../api/client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/client')>();
@@ -30,6 +39,7 @@ const abortConnection = vi.fn();
 vi.mock('../ble/core', () => ({
   isDeviceBusy: (...args: unknown[]) => isDeviceBusy(...args),
   abortConnection: (...args: unknown[]) => abortConnection(...args),
+  releaseIdleConnection: (...args: unknown[]) => releaseIdleConnection(...args),
 }));
 const getAdapter = vi.fn();
 vi.mock('../bands/registry', () => ({
@@ -41,12 +51,17 @@ vi.mock('../storage/appState', () => ({
   loadLastSyncedAt: (...args: unknown[]) => loadLastSyncedAt(...args),
   saveLastSyncedAt: (...args: unknown[]) => saveLastSyncedAt(...args),
   saveSyncIntervalMinutes: (...args: unknown[]) => saveSyncIntervalMinutes(...args),
+  loadPressureSlot: () => loadPressureSlot(),
+  savePressureSlot: (...args: unknown[]) => savePressureSlot(...args),
 }));
 
 // Cache memakai AsyncStorage (modul native) - ditiru.
 vi.mock('../storage/dayCache', () => ({
   loadHeartReadings: async () => [],
+  loadCachedDays: () => loadCachedDays(),
   saveCachedDay: (...args: unknown[]) => saveCachedDay(...args),
+  appendPressure: (...args: unknown[]) => appendPressure(...args),
+  loadPressures: () => loadPressures(),
 }));
 
 const { runBackgroundSyncOnce } = await import('./sync');
@@ -73,6 +88,8 @@ const emptySnapshot = (date: string) => ({
 describe('runBackgroundSyncOnce', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // Bawaan: kemarin sudah final, supaya hasil tes tidak bergantung jam menjalankannya.
+    loadCachedDays.mockImplementation(async () => ({ [dateKeyOfOffset(1)]: { fetchedAt: Number.MAX_SAFE_INTEGER } }));
     loadSession.mockResolvedValue(session);
     getStatus.mockResolvedValue(status);
     loadDevice.mockResolvedValue(device);
@@ -83,6 +100,15 @@ describe('runBackgroundSyncOnce', () => {
     close.mockResolvedValue(undefined);
     syncDay.mockResolvedValue(emptySnapshot('2026-11-16'));
     isDeviceBusy.mockReturnValue(false);
+    loadPressureSlot.mockResolvedValue(null);
+    loadPressures.mockResolvedValue([]);
+    measureAirfitPressure.mockResolvedValue(null);
+    // Siang hari, di luar jadwal tekanan darah, supaya hasil tes tidak bergantung jam menjalankannya.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 16, 12, 0));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('tidak merebut koneksi yang sedang dipakai layar lain', async () => {
@@ -210,5 +236,45 @@ describe('runBackgroundSyncOnce', () => {
     await runBackgroundSyncOnce();
     expect(syncDay).toHaveBeenCalledTimes(2);
     vi.useRealTimers();
+  });
+
+  it('dini hari mengambil ulang kemarin yang belum final, untuk pengingat pagi', async () => {
+    vi.setSystemTime(new Date(2026, 10, 16, 3, 0));
+    loadCachedDays.mockResolvedValue({});
+    uploadDay.mockResolvedValue({ date: '2026-11-16', samplesSaved: 0, dailySummaries: [] });
+    syncDay.mockImplementation((_client: unknown, offset: number) => emptySnapshot(offset === 0 ? '2026-11-16' : '2026-11-15'));
+    await runBackgroundSyncOnce();
+    expect(syncDay).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
+  it('pada jam terjadwal mengukur tekanan darah dan mengirimnya walau belum ada tier yang jatuh waktu', async () => {
+    vi.setSystemTime(new Date(2026, 10, 16, 22, 10));
+    loadLastSyncedAt.mockResolvedValue(new Date());
+    measureAirfitPressure.mockResolvedValue({ systolic: 118, diastolic: 75 });
+    loadPressures.mockResolvedValue([{ systolic: 118, diastolic: 75, takenAt: Date.now() }]);
+    uploadDay.mockResolvedValue({ date: '2026-11-16', samplesSaved: 1, dailySummaries: [] });
+
+    expect(await runBackgroundSyncOnce()).toEqual({ kind: 'ok', samplesSaved: 1 });
+    expect(appendPressure).toHaveBeenCalledWith(expect.objectContaining({ systolic: 118, diastolic: 75 }));
+    expect(savePressureSlot).toHaveBeenCalledWith('2026-11-16-22');
+    expect(uploadDay.mock.calls[0][1]).toMatchObject({
+      device: { type: 'airfit' },
+      bloodPressureEstimates: [{ minuteOfDay: 22 * 60 + 10, systolic: 118, diastolic: 75 }],
+    });
+  });
+
+  it('tidak mengukur dua kali dalam rentang yang sama', async () => {
+    vi.setSystemTime(new Date(2026, 10, 16, 22, 30));
+    loadPressureSlot.mockResolvedValue('2026-11-16-22');
+    await runBackgroundSyncOnce();
+    expect(measureAirfitPressure).not.toHaveBeenCalled();
+  });
+
+  it('pengukuran gagal dicoba lagi pada putaran berikutnya', async () => {
+    vi.setSystemTime(new Date(2026, 10, 16, 4, 5));
+    await runBackgroundSyncOnce();
+    expect(measureAirfitPressure).toHaveBeenCalled();
+    expect(savePressureSlot).not.toHaveBeenCalled();
   });
 });
