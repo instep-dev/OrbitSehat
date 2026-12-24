@@ -23,6 +23,8 @@ export interface DoctorResponse {
 export interface PortalReport {
   patient: { name: string; clinicName: string; doctorName: string | null; baselineConditions: string[] };
   overallRisk: string | null;
+  /** Dokter sudah meninjau risiko HIGH/CRITICAL; server lama tidak mengirimnya. */
+  underDoctorMonitoring?: boolean;
   hasActiveRedFlag: boolean;
   adherenceScore: number | null;
   latestSummary: { parameters?: Record<string, ReportParameter> } | null;

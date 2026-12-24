@@ -43,6 +43,11 @@ function Report({ report }: { report: PortalReport }) {
             <Text style={styles.rowValue}>{value}</Text>
           </View>
         ))}
+        {report.underDoctorMonitoring ? (
+          <Text style={[local.monitoring, report.overallRisk === 'CRITICAL' && local.monitoringCritical]}>
+            Dalam pemantauan dokter
+          </Text>
+        ) : null}
         {patient.baselineConditions.length ? (
           <Text style={styles.hint}>Kondisi dasar: {patient.baselineConditions.join(', ').replace(/_/g, ' ')}</Text>
         ) : null}
@@ -70,4 +75,19 @@ function Report({ report }: { report: PortalReport }) {
 
 const local = StyleSheet.create({
   attention: { color: colors.danger },
+  // Warnanya sama dengan penanda di dashboard dokter dan Portal Pasien.
+  monitoring: {
+    alignSelf: 'flex-end',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+    overflow: 'hidden',
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#075985',
+    backgroundColor: '#e0f2fe',
+    borderColor: '#7dd3fc',
+  },
+  monitoringCritical: { color: '#6b21a8', backgroundColor: '#f3e8ff', borderColor: '#c084fc' },
 });
