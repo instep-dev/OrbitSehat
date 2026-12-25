@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 // client.ts memanggil refreshSessionToken() saat sesi diperpanjang; sessionStore.ts
 // sungguhan memuat expo-secure-store, yang tidak bisa dimuat di lingkungan test (node).
 const refreshSessionToken = vi.fn();
-vi.mock('../api/sessionStore', () => ({ refreshSessionToken: (...args: unknown[]) => refreshSessionToken(...args) }));
+vi.mock('../api/sessionStore', () => ({ loadSession: vi.fn(async () => null), refreshSessionToken: (...args: unknown[]) => refreshSessionToken(...args) }));
 
 import { ApiError, getStatus, login, uploadDay } from '../api/client';
 import { buildSyncPayload, type SyncPayload } from './payload';

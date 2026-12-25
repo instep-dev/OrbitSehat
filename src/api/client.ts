@@ -1,4 +1,5 @@
-import { refreshSessionToken } from './sessionStore';
+import { sameAccount } from './sameAccount';
+import { loadSession, refreshSessionToken } from './sessionStore';
 import type { SyncPayload } from '../sync/payload';
 
 /** Header tempat EpicSehat mengembalikan token sesi yang diperpanjang - lihat PortalJwtGuard di EpicSehat. */
@@ -59,11 +60,39 @@ export interface SyncResult {
 
 type Fetch = typeof fetch;
 
+/**
+ * Token yang dipegang pemanggil bisa sudah usang: server memperpanjang sesi di
+ * tiap permintaan dan token barunya hanya disimpan di SecureStore, sedangkan
+ * layar, tugas latar, dan antrean unggah memegang salinan lama di memori. Jadi
+ * yang dipakai selalu token tersimpan, selama masih milik akun yang sama.
+ */
+async function latestToken(held: string): Promise<string> {
+  const stored = (await loadSession())?.accessToken;
+  return stored && sameAccount(stored, held) ? stored : held;
+}
+
 export async function request<T>(
   path: string,
   options: { method: 'GET' | 'POST' | 'PATCH' | 'DELETE'; token?: string; body?: unknown; headers?: Record<string, string>; timeoutMs?: number },
   fetchImpl: Fetch,
 ): Promise<T> {
+  try {
+    return await send<T>(path, options, fetchImpl);
+  } catch (error) {
+    // Sekali lagi sebelum pemanggil mengeluarkan pasien: token bisa baru saja
+    // diperbarui permintaan lain. Aman untuk POST/DELETE, karena 401 berarti
+    // server menolak sebelum menjalankan apa pun.
+    if (options.token && error instanceof ApiError && error.sessionExpired) return send<T>(path, options, fetchImpl);
+    throw error;
+  }
+}
+
+async function send<T>(
+  path: string,
+  options: Parameters<typeof request>[1],
+  fetchImpl: Fetch,
+): Promise<T> {
+  const token = options.token ? await latestToken(options.token) : undefined;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? TIMEOUT_MS);
   let response: Response;
@@ -73,7 +102,7 @@ export async function request<T>(
       headers: {
         'Content-Type': 'application/json',
         ...options.headers,
-        ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
       signal: controller.signal,
@@ -88,7 +117,9 @@ export async function request<T>(
   // sesi baru (sliding expiration), terlepas dari apakah request ini sendiri
   // sukses - lihat refreshSessionToken().
   const refreshedToken = response.headers.get(PORTAL_TOKEN_REFRESH_HEADER);
-  if (refreshedToken) void refreshSessionToken(refreshedToken);
+  // Ditunggu supaya permintaan berikutnya sudah memakai token ini; gagal menyimpan
+  // tidak boleh menggagalkan permintaan yang sudah berhasil.
+  if (refreshedToken) await Promise.resolve(refreshSessionToken(refreshedToken)).catch(() => undefined);
 
   const data: unknown = await response.json().catch(() => null);
   if (!response.ok) {

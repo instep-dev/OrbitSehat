@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('./sessionStore', () => ({ refreshSessionToken: vi.fn() }));
+vi.mock('./sessionStore', () => ({ loadSession: vi.fn(async () => null), refreshSessionToken: vi.fn() }));
 
 import { getNotifications, getUnreadNotificationCount, markNotificationsRead, registerAppDevice, revokeAppDevice } from './client';
 

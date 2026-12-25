@@ -1,6 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 
 import type { Session } from './client';
+import { sameAccount } from './sameAccount';
 
 // Disimpan terenkripsi (Android Keystore / iOS Keychain). Hanya token sesi
 // yang disimpan; password tidak pernah disimpan di ponsel.
@@ -34,7 +35,8 @@ export async function saveSession(session: Session): Promise<void> {
  */
 export async function refreshSessionToken(accessToken: string): Promise<void> {
   const current = await loadSession();
-  if (!current) return;
+  // Balasan yang terlambat dari akun sebelumnya tidak boleh menimpa sesi akun sekarang.
+  if (!current || !sameAccount(current.accessToken, accessToken)) return;
   await saveSession({ ...current, accessToken });
 }
 
