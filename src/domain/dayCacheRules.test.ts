@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { FRESH_MS, dayEndMs, isEmptySnapshot, mergeFetched, needsFetch, type CachedDay } from './dayCacheRules';
+import { FRESH_MS, dayEndMs, fullerSnapshot, isEmptySnapshot, mergeFetched, needsFetch, type CachedDay } from './dayCacheRules';
 import type { DaySnapshot } from './DaySnapshot';
 
 const snapshot = (date: string, overrides: Partial<DaySnapshot> = {}): DaySnapshot => ({
@@ -92,5 +92,16 @@ describe('mergeFetched', () => {
   it('tanpa data lama, hasil baru dipakai apa adanya (juga bila kosong)', () => {
     const next = cached('2026-12-03', 2000, 'A', snapshot('2026-12-03'));
     expect(mergeFetched(undefined, next)).toBe(next);
+  });
+});
+
+describe('fullerSnapshot', () => {
+  it('tiap seri diambil dari pembacaan yang datanya lebih banyak', () => {
+    const point = (minuteOfDay: number) => ({ minuteOfDay, value: 70 });
+    const before = snapshot('2026-12-01', { heartRate: [point(1), point(2)] });
+    const after = snapshot('2026-12-01', { heartRate: [point(3)], hrv: [point(4)] });
+    const merged = fullerSnapshot(before, after);
+    expect(merged.heartRate).toEqual(before.heartRate);
+    expect(merged.hrv).toEqual(after.hrv);
   });
 });

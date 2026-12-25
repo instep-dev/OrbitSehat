@@ -41,6 +41,7 @@ const MENU: { title: string; items: MenuItem[] }[] = [
       { title: 'Tekanan Darah', icon: 'heart-pulse' },
       { title: 'HbA1C', icon: 'test-tube' },
       { title: 'Asam Urat', icon: 'molecule' },
+      { title: 'Berat Badan', icon: 'scale-bathroom' },
       { title: 'Kepatuhan Obat', icon: 'pill' },
     ],
   },

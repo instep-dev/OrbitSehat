@@ -60,6 +60,23 @@ export async function loadDevice(): Promise<StoredDevice | null> {
 
 const AUTO_MEASURE_DEFAULTS_KEY = 'orbitsehat_auto_measure_defaults_applied';
 
+const BACKFILLED_KEY = 'orbitsehat_backfilled_days';
+
+/** Tanggal lampau yang datanya sudah disusulkan penuh oleh sinkron latar (lihat background/backfill.ts). */
+export async function loadBackfilledDays(): Promise<string[]> {
+  try {
+    const raw = await AsyncStorage.getItem(BACKFILLED_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((key): key is string => typeof key === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveBackfilledDays(dateKeys: string[]): Promise<void> {
+  await AsyncStorage.setItem(BACKFILLED_KEY, JSON.stringify(dateKeys));
+}
+
 const PRESSURE_SLOT_KEY = 'orbitsehat_pressure_slot';
 
 /** Rentang pengukuran tekanan darah terjadwal yang terakhir berhasil (lihat domain/scheduledPressure.ts). */

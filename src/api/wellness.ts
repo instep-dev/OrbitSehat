@@ -43,7 +43,7 @@ export interface Summary {
   program: ProgramInfo;
   teamName: string;
   displayName: string;
-  today: { points: number; fullTeamBonus: number; maxPoints: number | null; breakdown: Record<string, number> };
+  today: { points: number; fullTeamBonus: number; maxPoints: number | null; breakdown: Record<string, number>; components?: string[] | null };
   week: Position;
   total: Position;
   streak: number;

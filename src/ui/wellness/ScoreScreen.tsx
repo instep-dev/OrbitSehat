@@ -60,7 +60,7 @@ function Score({ summary, journey }: { summary: Summary; journey: Journey | null
           {today.points + today.fullTeamBonus}
           {today.maxPoints ? <Text style={styles.rowLabel}> / maks. {today.maxPoints} + bonus tim</Text> : null}
         </Text>
-        {breakdownRows(today.breakdown, today.fullTeamBonus).map((row) => (
+        {breakdownRows(today.breakdown, today.fullTeamBonus, today.components).map((row) => (
           <Row key={row.label} label={row.label} value={row.points} muted={!row.points} />
         ))}
       </View>

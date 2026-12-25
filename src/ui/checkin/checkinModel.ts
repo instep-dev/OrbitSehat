@@ -9,7 +9,18 @@ export const METRIC_PAGES: Record<string, (code: string) => boolean> = {
   'Tekanan Darah': (code) => code === BLOOD_PRESSURE,
   HbA1C: (code) => code === 'HBA1C',
   'Asam Urat': (code) => code === 'URIC_ACID',
+  'Berat Badan': (code) => code === 'WEIGHT',
 };
+
+/** "Profil Anda: 70 kg · 170 cm · IMT 24,2"; null bila berat belum diisi. */
+export function profileBodyText(weightKg: number | null, heightCm: number | null): string | null {
+  if (!weightKg) return null;
+  const decimal = (value: number) => String(value).replace('.', ',');
+  const bmi = heightCm ? Math.round((weightKg / (heightCm / 100) ** 2) * 10) / 10 : null;
+  return `Profil Anda: ${[`${decimal(weightKg)} kg`, heightCm ? `${decimal(heightCm)} cm` : null, bmi ? `IMT ${decimal(bmi)}` : null]
+    .filter(Boolean)
+    .join(' · ')}`;
+}
 
 export const isMedicationParameter = (p: PendingParameter) => p.code.startsWith('MEDICATION');
 

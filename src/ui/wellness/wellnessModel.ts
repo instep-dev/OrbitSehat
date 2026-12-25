@@ -19,11 +19,18 @@ const BREAKDOWN_LABEL: Record<string, string> = {
   MEAL_PHOTO: 'Foto makanan',
 };
 
-/** Semua sumber poin, termasuk yang masih nol, supaya pasien tahu apa yang bisa dikejar. */
-export const breakdownRows = (breakdown: Record<string, number>, fullTeamBonus: number) => [
-  ...Object.entries(BREAKDOWN_LABEL).map(([key, label]) => ({ label, points: breakdown[key] ?? 0 })),
-  { label: 'Bonus Full Team', points: fullTeamBonus },
-];
+/**
+ * Sumber poin yang dipakai program, termasuk yang masih nol, supaya pasien tahu apa yang bisa dikejar.
+ * `components` = sumber yang berbobot di aturan program; yang tidak ada di daftar disembunyikan kecuali
+ * sudah terlanjur memberi poin. Server lama tidak mengirimnya - semua ditampilkan.
+ */
+export const breakdownRows = (breakdown: Record<string, number>, fullTeamBonus: number, components?: string[] | null) =>
+  [
+    ...Object.entries(BREAKDOWN_LABEL).map(([key, label]) => ({ key, label, points: breakdown[key] ?? 0 })),
+    { key: 'FULL_TEAM', label: 'Bonus Full Team', points: fullTeamBonus },
+  ]
+    .filter((row) => !components || components.includes(row.key) || row.points > 0)
+    .map(({ label, points }) => ({ label, points }));
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 

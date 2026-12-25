@@ -55,6 +55,26 @@ export function needsFetch(args: {
 }
 
 /**
+ * Gabungan dua pembacaan hari yang sama: tiap seri diambil dari yang datanya lebih
+ * banyak. Server mengganti data sehari per metrik, jadi pembacaan ulang yang hanya
+ * berisi sisa (buffer perangkat pendek) tidak boleh menimpa data yang lebih lengkap.
+ */
+export function fullerSnapshot(a: DaySnapshot, b: DaySnapshot): DaySnapshot {
+  const longer = <T>(x: T[], y: T[]) => (y.length >= x.length ? y : x);
+  const sleepMinutes = (s: DaySnapshot) => s.sleep?.segments.reduce((sum, part) => sum + part.minutes, 0) ?? 0;
+  return {
+    ...b,
+    summary: (b.summary?.steps ?? 0) >= (a.summary?.steps ?? 0) ? b.summary : a.summary,
+    steps: longer(a.steps, b.steps),
+    heartRate: longer(a.heartRate, b.heartRate),
+    stress: longer(a.stress, b.stress),
+    hrv: longer(a.hrv, b.hrv),
+    spo2: longer(a.spo2, b.spo2),
+    sleep: sleepMinutes(b) >= sleepMinutes(a) ? b.sleep : a.sleep,
+  };
+}
+
+/**
  * Hasil ambil baru menggantikan yang lama - kecuali hasil baru kosong padahal
  * yang lama berisi dari perangkat yang sama (perangkat yang hanya menyimpan
  * beberapa hari tidak boleh menghapus riwayat yang sudah ada di cache). Waktu

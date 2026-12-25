@@ -6,6 +6,7 @@ import { getAdapter } from '../bands/registry';
 import type { BandSession } from '../bands/types';
 import { abortConnection, isDeviceBusy, releaseIdleConnection } from '../ble/core';
 import { dateKeyOfOffset } from '../domain/dayKey';
+import { backfillPastDays } from './backfill';
 import { withManualHeart } from '../domain/manualHeart';
 import { dayEndMs } from '../domain/dayCacheRules';
 import { REMINDER_HOURS } from '../domain/goalReminders';
@@ -157,6 +158,15 @@ export async function runBackgroundSyncOnce(force = false): Promise<BackgroundSy
     }
     const now = new Date();
     await Promise.all(TIERS.filter((tier) => dueTiers[tier]).map((tier) => saveLastSyncedAt(tier, now)));
+    samplesSaved += await backfillPastDays({
+      bandSession,
+      device,
+      accessToken: session.accessToken,
+      skipOffsets: offsets,
+      manualHeart,
+      pressures,
+      utcOffsetMinutes,
+    });
     return { kind: 'ok', samplesSaved };
   } catch (error) {
     return { kind: 'error', message: errorText(error) };

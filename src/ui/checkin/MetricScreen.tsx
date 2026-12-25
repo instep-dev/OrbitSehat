@@ -9,14 +9,15 @@ import {
   type MetricParameter,
   type PendingCheckin,
 } from '../../api/checkin';
+import { loadProfile, type UserProfile } from '../../storage/profile';
 import { Button } from '../components';
 import { brand } from '../theme';
-import { answerText, BLOOD_PRESSURE, buildEntries, METRIC_PAGES, splitByCheckin, type FieldValue } from './checkinModel';
+import { answerText, BLOOD_PRESSURE, buildEntries, METRIC_PAGES, profileBodyText, splitByCheckin, type FieldValue } from './checkinModel';
 import { errorText, Field, Notice, Page, styles } from './parts';
 
 type Message = { tone: 'ok' | 'alert' | 'info'; text: string };
 
-/** Form angka (gula darah, profil lemak, tensi, HbA1c, asam urat). Kolom yang tidak diisi dilewati. */
+/** Form angka (gula darah, profil lemak, tensi, HbA1c, asam urat, berat badan). Kolom yang tidak diisi dilewati. */
 export function MetricScreen(props: { title: string; token: string; onBack: () => void }) {
   const [parameters, setParameters] = useState<MetricParameter[] | null>(null);
   const [checkin, setCheckin] = useState<PendingCheckin | null>(null);
@@ -24,6 +25,7 @@ export function MetricScreen(props: { title: string; token: string; onBack: () =
   const [messages, setMessages] = useState<Message[]>([]);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
 
   const load = useCallback(async () => {
     setLoadError(null);
@@ -40,6 +42,10 @@ export function MetricScreen(props: { title: string; token: string; onBack: () =
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    void loadProfile().then(setProfile);
+  }, []);
 
   const set = (code: string, patch: Partial<FieldValue>) =>
     setFields((current) => ({ ...current, [code]: { value: '', ...current[code], ...patch } }));
@@ -80,6 +86,11 @@ export function MetricScreen(props: { title: string; token: string; onBack: () =
     setBusy(false);
   };
 
+  // Berat di profil bisa berasal dari nilai awal onboarding atau sudah lama, jadi tidak pernah
+  // dikirim otomatis: pasien memilih memakainya, memeriksa angkanya, lalu mengirim.
+  const bodyText = profile && profileBodyText(profile.weightKg, profile.heightCm);
+  const showProfileWeight = !!bodyText && !!parameters?.some((p) => p.code === 'WEIGHT');
+
   return (
     <Page title={props.title} onBack={props.onBack}>
       {loadError ? (
@@ -104,6 +115,12 @@ export function MetricScreen(props: { title: string; token: string; onBack: () =
               <Field key={p.code} label={p.label} unit={p.unit} keyboardType="decimal-pad" value={fields[p.code]?.value ?? ''} onChangeText={(value) => set(p.code, { value })} />
             ),
           )}
+          {showProfileWeight ? (
+            <>
+              <Text style={styles.hint}>{bodyText}</Text>
+              <Button label="Pakai berat dari profil" icon="account-outline" variant="outline" disabled={busy} onPress={() => set('WEIGHT', { value: String(profile!.weightKg) })} />
+            </>
+          ) : null}
           <Button label={busy ? 'Mengirim…' : 'Kirim ke klinik'} icon="send" disabled={busy} onPress={() => void submit()} />
         </>
       )}

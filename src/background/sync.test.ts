@@ -21,6 +21,8 @@ const savePressureSlot = vi.fn();
 const appendPressure = vi.fn();
 const loadPressures = vi.fn();
 const measureAirfitPressure = vi.fn();
+const loadBackfilledDays = vi.fn();
+const saveBackfilledDays = vi.fn();
 const releaseIdleConnection = vi.fn();
 vi.mock('../bands/airfit/measure', () => ({ measureAirfitPressure: (...args: unknown[]) => measureAirfitPressure(...args) }));
 
@@ -52,6 +54,8 @@ vi.mock('../storage/appState', () => ({
   saveLastSyncedAt: (...args: unknown[]) => saveLastSyncedAt(...args),
   saveSyncIntervalMinutes: (...args: unknown[]) => saveSyncIntervalMinutes(...args),
   loadPressureSlot: () => loadPressureSlot(),
+  loadBackfilledDays: () => loadBackfilledDays(),
+  saveBackfilledDays: (...args: unknown[]) => saveBackfilledDays(...args),
   savePressureSlot: (...args: unknown[]) => savePressureSlot(...args),
 }));
 
@@ -90,6 +94,8 @@ describe('runBackgroundSyncOnce', () => {
     vi.clearAllMocks();
     // Bawaan: kemarin sudah final, supaya hasil tes tidak bergantung jam menjalankannya.
     loadCachedDays.mockImplementation(async () => ({ [dateKeyOfOffset(1)]: { fetchedAt: Number.MAX_SAFE_INTEGER } }));
+    // Bawaan: semua hari lampau sudah disusulkan.
+    loadBackfilledDays.mockResolvedValue([1, 2, 3, 4, 5, 6].map((offset) => dateKeyOfOffset(offset, new Date(2026, 10, 16))));
     loadSession.mockResolvedValue(session);
     getStatus.mockResolvedValue(status);
     loadDevice.mockResolvedValue(device);
@@ -269,6 +275,48 @@ describe('runBackgroundSyncOnce', () => {
     loadPressureSlot.mockResolvedValue('2026-11-16-22');
     await runBackgroundSyncOnce();
     expect(measureAirfitPressure).not.toHaveBeenCalled();
+  });
+
+  const fullDay = (date: string) => ({
+    ...emptySnapshot(date),
+    summary: { steps: 5000, distanceM: 3000, caloriesKcal: 200 },
+    heartRate: [{ minuteOfDay: 600, value: 72 }],
+  });
+
+  it('menyusulkan hari lampau yang belum terkirim, terlama dulu dan paling banyak dua', async () => {
+    loadBackfilledDays.mockResolvedValue([]);
+    loadCachedDays.mockResolvedValue({});
+    syncDay.mockImplementation(async (_client: unknown, offset: number) => fullDay(dateKeyOfOffset(offset)));
+    uploadDay.mockResolvedValue({ date: '', samplesSaved: 1, dailySummaries: [] });
+
+    expect(await runBackgroundSyncOnce()).toEqual({ kind: 'ok', samplesSaved: 3 });
+    expect(syncDay.mock.calls.map((call) => call[1])).toEqual([0, 6, 5]);
+    expect(saveBackfilledDays).toHaveBeenCalledWith(['2026-11-11', '2026-11-10']);
+  });
+
+  it('memakai cache yang sudah final tanpa membaca perangkat lagi', async () => {
+    loadBackfilledDays.mockResolvedValue(['2026-11-14', '2026-11-13', '2026-11-12', '2026-11-11', '2026-11-10']);
+    loadCachedDays.mockResolvedValue({
+      '2026-11-15': { snapshot: fullDay('2026-11-15'), fetchedAt: Number.MAX_SAFE_INTEGER, deviceId: device.id },
+    });
+    uploadDay.mockResolvedValue({ date: '', samplesSaved: 1, dailySummaries: [] });
+
+    await runBackgroundSyncOnce();
+    expect(syncDay).toHaveBeenCalledTimes(1);
+    expect(uploadDay).toHaveBeenCalledWith(session.accessToken, expect.objectContaining({ date: '2026-11-15' }));
+  });
+
+  it('hari lampau tanpa data tidak dikirim; yang gagal terkirim dicoba lagi', async () => {
+    loadBackfilledDays.mockResolvedValue([]);
+    loadCachedDays.mockResolvedValue({});
+    syncDay.mockImplementation(async (_client: unknown, offset: number) =>
+      offset === 5 ? fullDay(dateKeyOfOffset(offset)) : emptySnapshot(dateKeyOfOffset(offset)),
+    );
+    uploadDay.mockRejectedValue(new Error('jaringan'));
+
+    expect((await runBackgroundSyncOnce()).kind).toBe('ok');
+    expect(uploadDay).toHaveBeenCalledTimes(1);
+    expect(saveBackfilledDays).toHaveBeenCalledWith(['2026-11-10']);
   });
 
   it('pengukuran gagal dicoba lagi pada putaran berikutnya', async () => {

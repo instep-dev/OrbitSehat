@@ -9,6 +9,10 @@ describe('wellnessModel', () => {
     expect(rows.find((r) => r.label === 'Tidur cukup')?.points).toBe(0);
     expect(rows.at(-1)).toEqual({ label: 'Bonus Full Team', points: 5 });
   });
+  it('menyembunyikan sumber berbobot nol, kecuali yang sudah memberi poin', () => {
+    const rows = breakdownRows({ STEPS: 0, SLEEP: 5 }, 0, ['STEPS', 'SYNC']);
+    expect(rows.map((r) => r.label)).toEqual(['Sinkron smartwatch', 'Langkah', 'Tidur cukup']);
+  });
   it('memformat tanggal program', () => {
     expect(formatDay('2026-12-02')).toBe('2 Des 2026');
     expect(formatDay('rusak')).toBe('rusak');

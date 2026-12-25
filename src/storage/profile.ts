@@ -4,8 +4,9 @@ import { EMPTY_PROFILE, parseProfile, type UserProfile } from '../domain/profile
 
 export * from '../domain/profileRules';
 
-// Profil pengguna: hanya disimpan di aplikasi (tidak ditulis ke perangkat, tidak
-// dikirim ke EpicSehat). Dipakai untuk memilih gambar, menghitung jarak, dan
+// Profil pengguna: disimpan di aplikasi (tidak ditulis ke perangkat, tidak dikirim
+// otomatis ke EpicSehat; berat hanya terkirim bila pengguna mengirimnya sendiri
+// lewat Check-in Medis > Berat Badan). Dipakai untuk memilih gambar, menghitung jarak, dan
 // konteks usia pada penilaian. Bukan rahasia seperti token, jadi AsyncStorage.
 const PROFILE_KEY = 'orbitsehat_profile';
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { answerText, buildEntries, METRIC_PAGES, nutritionRows, parseMinutes, parseNumber, splitByCheckin } from './checkinModel';
+import { answerText, buildEntries, METRIC_PAGES, nutritionRows, parseMinutes, parseNumber, profileBodyText, splitByCheckin } from './checkinModel';
 
 const glucose = { code: 'GLUCOSE_FASTING', label: 'Gula Darah Puasa', unit: 'mg/dL' };
 const pressure = { code: 'BLOOD_PRESSURE', label: 'Tekanan Darah', unit: 'mmHg' };
@@ -13,6 +13,14 @@ describe('parseNumber / parseMinutes', () => {
     expect(parseMinutes('30')).toBe(30);
     expect(parseMinutes('1,5')).toBeNull();
     expect(parseMinutes('2000')).toBeNull();
+  });
+});
+
+describe('profileBodyText', () => {
+  it('merangkum berat, tinggi, dan IMT; null tanpa berat', () => {
+    expect(profileBodyText(70, 170)).toBe('Profil Anda: 70 kg · 170 cm · IMT 24,2');
+    expect(profileBodyText(70.5, null)).toBe('Profil Anda: 70,5 kg');
+    expect(profileBodyText(null, 170)).toBeNull();
   });
 });
 
